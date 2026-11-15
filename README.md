@@ -5,12 +5,12 @@ The urban sustainability challenge
 
 ```
 greencity
-├── Backend/
-│   ├── Environmental Monitoring/
-│   ├── Smart Waste Management/
-│   ├── Smart Energy Management/
-│   ├── Green Mobility & Transport/
-│   └── Green Intelligence & AI(Shared microservice)/
+│ Backend/
+│   ├── green-energy-service/
+│   ├── green-mobility-service/
+│   ├── green-recycling-service/
+│   ├── green-environment-service/
+│   └── shared-ai-intelligence-service(Shared MicroService)/
 ├── Frontend/
 ├── Documentation/
 │   ├── Presentation/
