@@ -1,0 +1,38 @@
+# Compiled & Build outputs
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+
+# Node / Frontend
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.angular/
+npm-debug.log*
+
+# Python / MS5
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & local DB files
+.env
+.env.local
+*.db
+*.sqlite3
+*.log

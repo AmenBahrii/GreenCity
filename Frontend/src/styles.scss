@@ -1,0 +1,6 @@
+:root {
+  --gc-primary: #0f766e;
+  --gc-bg: #f8fafc;
+  --gc-ink: #0f172a;
+}
+body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--gc-bg); color: var(--gc-ink); }

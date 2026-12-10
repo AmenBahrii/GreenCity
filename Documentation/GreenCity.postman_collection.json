@@ -1,0 +1,28 @@
+{
+  "info": {
+    "name": "GreenCity Microservices — Validation 1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "MS1 Citizen & Complaint — Hello",
+      "request": { "method": "GET", "url": "http://localhost:8081/hello" }
+    },
+    {
+      "name": "MS2 Human Resources — Hello",
+      "request": { "method": "GET", "url": "http://localhost:8082/hello" }
+    },
+    {
+      "name": "MS3 Field Operations — Hello",
+      "request": { "method": "GET", "url": "http://localhost:8083/hello" }
+    },
+    {
+      "name": "MS4 Municipal Resources — Hello",
+      "request": { "method": "GET", "url": "http://localhost:8084/hello" }
+    },
+    {
+      "name": "MS5 Shared AI Recommendation — Hello",
+      "request": { "method": "GET", "url": "http://localhost:8085/hello" }
+    }
+  ]
+}

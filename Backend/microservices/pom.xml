@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>tn.esprit.greencity</groupId>
+    <artifactId>greencity-microservices</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>GreenCity Microservices</name>
+
+    <modules>
+        <module>ms1-citizen-complaint</module>
+        <module>ms2-human-resources</module>
+        <module>ms3-field-operations</module>
+        <module>ms4-municipal-resources</module>
+    </modules>
+</project>

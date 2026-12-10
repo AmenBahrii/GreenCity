@@ -1,1 +1,140 @@
-# GreenCity
+# GreenCity — Smart Municipal Environmental Operations Platform
+
+**AWD Module — Validation 1 (Architecture & Microservices Modeling)**
+
+GreenCity is a microservices-based smart-city platform connecting citizens, municipal administrators, human resources, field maintenance teams, and physical municipal resources—enhanced by a shared AI recommendation engine.
+
+---
+
+## 1. Team & Microservice Ownership
+
+
+| Owner | Service ID | Domain | Tech Stack | Port | Database |
+|---|---|---|---|---|---|
+| | `ms1-citizen-complaint` | Citizen & Complaint Management | Java 21 / Spring Boot 3.3 | `8081` | **PostgreSQL 16** (`greencity_citizen_db`) |
+| | `ms2-human-resources` | Human Resources Management | Java 21 / Spring Boot 3.3 | `8082` | **PostgreSQL 16** (`greencity_hr_db`) |
+| | `ms3-field-operations` | Field Operations & Maintenance | Java 21 / Spring Boot 3.3 | `8083` | **PostgreSQL 16** (`greencity_operations_db`) |
+| | `ms4-municipal-resources` | Municipal Resources & Environment | Java 21 / Spring Boot 3.3 | `8084` | **MySQL 8** (`greencity_resources_db`) |
+| | `ms5-ai-recommendation` | Shared AI Recommendation Engine | Python 3.13 / FastAPI | `8085` | **MongoDB 7** (`greencity_ai_db`) |
+
+### Shared Platform & Infrastructure
+
+| Component | Port | Role |
+|---|---|---|
+| **Frontend (Angular)** | `4200` | Single-page web portal for Citizens, Administrators, and Field Employees |
+| **API Gateway (`api-gateway`)** | `8080` | Single entry point, `lb://` Eureka routing, Keycloak OAuth2 JWT validation |
+| **Eureka Server (`eureka-server`)** | `8761` | Dynamic service registration and discovery |
+| **Config Server (`config-server`)** | `8888` | Centralized externalized configuration (`Backend/config-repo/`) |
+| **Keycloak** | `8180` | Identity provider, OIDC/JWT auth & RBAC (`CITIZEN`, `ADMIN`, `EMPLOYEE`) |
+| **RabbitMQ** | `5672` / `15672` | Asynchronous domain event broker (`greencity.events` topic exchange) |
+
+---
+
+## 2. Problem Statement & Scope
+
+Municipal environmental management suffers from fragmented complaint reporting, manual staff scheduling that ignores live field workloads and leave, poor tracking of vehicle/equipment availability, and unverified cleanup outcomes.
+
+**GreenCity** unifies the end-to-end lifecycle:
+1. **Core MVP Scope (Validation 1 → Final Delivery):** Citizen complaint reporting & validation (`MS1`) → AI Top-3 Employee Recommendation (`MS5`) using HR skills/availability (`MS2`) and active tasks (`MS3`) → Field Task assignment, execution, before/after evidence & resource reservation (`MS3` + `MS4`) → Resolution tracking.
+2. **Phase 2 / Optional Stretch Scope:** Automated image-based complaint classification and urgency prediction in `MS5`.
+
+---
+
+## 3. Database-per-Service Justification
+
+GreenCity strictly enforces **Database per Service**: no cross-service SQL joins or JPA `@ManyToOne` foreign keys. Cross-service identifiers (`cityId`, `complaintId`, `employeeId`, `taskId`) are stored as plain scalar IDs and resolved via OpenFeign REST calls or RabbitMQ events.
+
+- **MS1, MS2, MS3 → PostgreSQL 16:** Strong ACID consistency, rich constraint checking, and geospatial-ready indexing for coordinates, schedules, and task state histories.
+- **MS4 → MySQL 8:** Reliable transactional row-locking for stock movements and conflict-free vehicle/equipment reservations.
+- **MS5 → MongoDB 7:** Schema-flexible document storage for variable candidate score breakdowns, human-readable AI explanations, feedback payloads, and model version metadata.
+- **Local / Test Profile (`H2` / `SQLite`):** Zero-dependency standalone startup for Validation 1 verification and automated unit tests.
+
+---
+
+## 4. Inter-Service Communication & Resilience
+
+- **Synchronous (`OpenFeign` + Eureka):** Used when the caller needs an immediate answer (`MS1 → MS5` top-3 recommendations, `MS5 → MS2` HR profiles/availability, `MS5 → MS3` active task counts, `MS3 → MS4` conflict-checked resource reservation).
+- **Asynchronous (`RabbitMQ`):** Used for decoupled state notifications (`ComplaintValidated`, `TaskAssigned`, `TaskCompleted`, `ResourceReserved`) with DLX/DLQ and idempotent consumers.
+- **Failure Handling (Resilience4j Fallbacks):**
+  - If `MS5` is down when validating a complaint, `MS1` completes validation and lets the admin assign manually via `MS2`/`MS3`.
+  - If `MS4` is down during reservation, `MS3` places the task in `PENDING_RESOURCES` and retries without losing the task.
+  - If `MS2` or `MS3` is unreachable, `MS5` returns `503 Service Unavailable` (or degraded score warning) rather than fabricating rankings.
+
+---
+
+## 5. Repository Structure
+
+```text
+GreenCity/
+├── Backend/
+│   ├── api-gateway/
+│   ├── config-server/
+│   ├── config-repo/
+│   ├── eureka-server/
+│   ├── docker-compose.yml
+│   └── microservices/
+│       ├── pom.xml
+│       ├── ms1-citizen-complaint/
+│       ├── ms2-human-resources/
+│       ├── ms3-field-operations/
+│       ├── ms4-municipal-resources/
+│       └── ms5-ai-recommendation/
+├── Frontend/
+├── Documentation/
+│   ├── Diagrams/
+│   ├── Presentation/
+│   └── Technical-Document/
+├── TODO.md
+└── README.md
+```
+
+---
+
+## 6. How to Run
+
+### Prerequisites
+- Java 21+, Apache Maven 3.9+
+- Python 3.11+ (for MS5)
+- Node.js 20+ (for Frontend)
+- Docker & Docker Compose (for full containerized stack)
+
+### Quick Validation 1 Run (Individual Service Skeletons — Standalone Mode)
+
+Each Spring Boot service starts standalone (H2 local profile, Config/Eureka optional) to verify compilation and `/hello` + Swagger endpoints:
+
+```bash
+# Compile & test all Java services + gateway/eureka/config-server
+cd Backend/microservices
+mvn test-compile
+
+# Start MS1 (port 8081)
+cd ms1-citizen-complaint
+mvn spring-boot:run
+# Test: http://localhost:8081/hello  |  Swagger: http://localhost:8081/swagger-ui.html
+```
+
+Start MS2 (`8082`), MS3 (`8083`), and MS4 (`8084`) the same way from their respective folders.
+
+### Run MS5 (Python / FastAPI)
+
+```bash
+cd Backend/microservices/ms5-ai-recommendation
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8085 --reload
+# Test: http://localhost:8085/hello  |  Swagger: http://localhost:8085/docs
+```
+
+### Run Full Stack with Docker Compose (Integration Phase)
+
+```bash
+docker compose -f Backend/docker-compose.yml up --build
+```
+
+---
+
+## 7. Documentation & Deliverables
+
+- **Diagrams:** [Documentation/Diagrams/](Documentation/Diagrams/) (Global Architecture, Use Case, Whole-Domain & Per-Domain Class Diagrams, End-to-End Sequence Diagram)
+- **Technical Document:** [Documentation/Technical-Document/](Documentation/Technical-Document/) (LaTeX `.tex` + Markdown + printable PDF)
+- **Validation 1 Presentation:** [Documentation/Presentation/](Documentation/Presentation/)
+- **Project Checklist:** [TODO.md](TODO.md)

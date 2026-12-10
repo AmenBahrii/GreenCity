@@ -1,0 +1,33 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: ms1-citizen-complaint
+          uri: lb://MS1-CITIZEN-COMPLAINT
+          predicates:
+            - Path=/api/v1/complaints/**,/api/v1/cities/**,/api/v1/citizens/**
+        - id: ms2-human-resources
+          uri: lb://MS2-HUMAN-RESOURCES
+          predicates:
+            - Path=/api/v1/employees/**,/api/v1/leaves/**,/api/v1/specialties/**
+        - id: ms3-field-operations
+          uri: lb://MS3-FIELD-OPERATIONS
+          predicates:
+            - Path=/api/v1/tasks/**
+        - id: ms4-municipal-resources
+          uri: lb://MS4-MUNICIPAL-RESOURCES
+          predicates:
+            - Path=/api/v1/vehicles/**,/api/v1/bins/**,/api/v1/equipment/**,/api/v1/stock/**,/api/v1/reservations/**,/api/v1/indicators/**
+        - id: ms5-ai-recommendation
+          uri: lb://MS5-AI-RECOMMENDATION
+          predicates:
+            - Path=/api/v1/recommendations/**,/api/v1/models/**
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}

@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c2410c"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="960" fill="#ffffff"/>
+  <text x="30" y="34" font-size="21" font-weight="800" fill="#0f172a">GreenCity — Global Microservices &amp; Technical Architecture</text>
+<text x="30" y="54" font-size="12.5" fill="#475569">4 Domain Microservices (Spring Boot) + 1 Shared AI Service (FastAPI) · Database per Service · Sync (OpenFeign) &amp; Async (RabbitMQ) · Keycloak RBAC · Docker Compose</text>
+<rect x="25" y="72" width="185" height="680" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 4" stroke-width="1.5"/>
+<text x="117" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#475569">PUBLIC / CLIENT ZONE</text>
+<g filter="url(#shadow)">
+<rect x="40" y="120" width="155" height="110" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.8"/>
+<path d="M 40 130 Q 40 120 50 120 L 185 120 Q 195 120 195 130 L 195 148 L 40 148 Z" fill="#e2e8f0"/>
+<text x="117.5" y="139" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Users / Actors</text>
+<text x="117.5" y="166" text-anchor="middle" font-size="11" fill="#334155">Citizen</text>
+<text x="117.5" y="182" text-anchor="middle" font-size="11" fill="#334155">Administrator</text>
+<text x="117.5" y="198" text-anchor="middle" font-size="11" fill="#334155">Field Employee</text>
+</g>
+<g filter="url(#shadow)">
+<rect x="40" y="275" width="155" height="120" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
+<path d="M 40 285 Q 40 275 50 275 L 185 275 Q 195 275 195 285 L 195 303 L 40 303 Z" fill="#4f46e5"/>
+<text x="117.5" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Web Frontend</text>
+<text x="117.5" y="321" text-anchor="middle" font-size="11" fill="#334155">Angular 19+ SPA</text>
+<text x="117.5" y="337" text-anchor="middle" font-size="11" fill="#334155">Port :4200</text>
+<text x="117.5" y="353" text-anchor="middle" font-size="11" fill="#334155">OIDC + PKCE</text>
+<text x="117.5" y="369" text-anchor="middle" font-size="11" fill="#334155">Bearer JWT Client</text>
+</g>
+<g filter="url(#shadow)">
+<rect x="40" y="560" width="155" height="130" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 40 570 Q 40 560 50 560 L 185 560 Q 195 560 195 570 L 195 588 L 40 588 Z" fill="#d97706"/>
+<text x="117.5" y="579" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Keycloak IAM</text>
+<text x="117.5" y="606" text-anchor="middle" font-size="11" fill="#334155">Identity Provider</text>
+<text x="117.5" y="622" text-anchor="middle" font-size="11" fill="#334155">Port :8180</text>
+<text x="117.5" y="638" text-anchor="middle" font-size="11" fill="#334155">Realm: greencity</text>
+<text x="117.5" y="654" text-anchor="middle" font-size="11" fill="#334155">Roles: CITIZEN,</text>
+<text x="117.5" y="670" text-anchor="middle" font-size="11" fill="#334155">ADMIN, EMPLOYEE</text>
+</g>
+<g filter="url(#shadow)"><rect x="240" y="72" width="110" height="680" rx="10" fill="#0284c7" stroke="#0369a1" stroke-width="2"/></g>
+<text x="295" y="370" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff" transform="rotate(-90 295 370)">Spring Cloud API Gateway (:8080) — JWT Validation &amp; lb:// Routing</text>
+<rect x="385" y="72" width="1190" height="680" rx="12" fill="#f8fafc" stroke="#0f766e" stroke-dasharray="8 5" stroke-width="2"/>
+<text x="405" y="95" font-size="13" font-weight="800" fill="#0f766e">DOCKER COMPOSE PRIVATE NETWORK (greencity-net) — One Container per Service &amp; Database</text>
+<g filter="url(#shadow)">
+<rect x="420" y="125" width="290" height="118" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+<path d="M 420 135 Q 420 125 430 125 L 700 125 Q 710 125 710 135 L 710 153 L 420 153 Z" fill="#2563eb"/>
+<text x="565.0" y="144" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">MS1 · Citizen &amp; Complaint</text>
+<text x="565.0" y="171" text-anchor="middle" font-size="11" fill="#334155">Spring Boot 3.3 · Port :8081</text>
+<text x="565.0" y="187" text-anchor="middle" font-size="11" fill="#334155">Eureka ID: MS1-CITIZEN-COMPLAINT</text>
+<text x="565.0" y="203" text-anchor="middle" font-size="11" fill="#334155">Route: /api/v1/complaints/**, /cities/**</text>
+<text x="565.0" y="219" text-anchor="middle" font-size="11" fill="#334155">Cities, Citizens, Complaints, Attachments</text>
+</g>
+
+  <g filter="url(#shadow)">
+    <path d="M 745 143 L 745 219 A 72.5 8 0 0 0 890 219 L 890 143 Z" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <ellipse cx="817.5" cy="143" rx="72.5" ry="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="817.5" y="183.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">PostgreSQL 16</text>
+    <text x="817.5" y="197.0" text-anchor="middle" font-size="10" fill="#475569">greencity_citizen_db</text>
+  </g>
+<line x1="710" y1="184" x2="745" y2="184" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<g filter="url(#shadow)">
+<rect x="1020" y="125" width="290" height="118" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+<path d="M 1020 135 Q 1020 125 1030 125 L 1300 125 Q 1310 125 1310 135 L 1310 153 L 1020 153 Z" fill="#059669"/>
+<text x="1165.0" y="144" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">MS2 · Human Resources</text>
+<text x="1165.0" y="171" text-anchor="middle" font-size="11" fill="#334155">Spring Boot 3.3 · Port :8082</text>
+<text x="1165.0" y="187" text-anchor="middle" font-size="11" fill="#334155">Eureka ID: MS2-HUMAN-RESOURCES</text>
+<text x="1165.0" y="203" text-anchor="middle" font-size="11" fill="#334155">Route: /api/v1/employees/**, /leaves/**</text>
+<text x="1165.0" y="219" text-anchor="middle" font-size="11" fill="#334155">Employees, Specialties, Schedules, Leave</text>
+</g>
+
+  <g filter="url(#shadow)">
+    <path d="M 1345 143 L 1345 219 A 72.5 8 0 0 0 1490 219 L 1490 143 Z" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <ellipse cx="1417.5" cy="143" rx="72.5" ry="8" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <text x="1417.5" y="183.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">PostgreSQL 16</text>
+    <text x="1417.5" y="197.0" text-anchor="middle" font-size="10" fill="#475569">greencity_hr_db</text>
+  </g>
+<line x1="1310" y1="184" x2="1345" y2="184" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)"/>
+<g filter="url(#shadow)">
+<rect x="420" y="290" width="290" height="118" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8"/>
+<path d="M 420 300 Q 420 290 430 290 L 700 290 Q 710 290 710 300 L 710 318 L 420 318 Z" fill="#ea580c"/>
+<text x="565.0" y="309" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">MS3 · Field Operations</text>
+<text x="565.0" y="336" text-anchor="middle" font-size="11" fill="#334155">Spring Boot 3.3 · Port :8083</text>
+<text x="565.0" y="352" text-anchor="middle" font-size="11" fill="#334155">Eureka ID: MS3-FIELD-OPERATIONS</text>
+<text x="565.0" y="368" text-anchor="middle" font-size="11" fill="#334155">Route: /api/v1/tasks/**</text>
+<text x="565.0" y="384" text-anchor="middle" font-size="11" fill="#334155">Tasks, Assignments, Evidence, Records</text>
+</g>
+
+  <g filter="url(#shadow)">
+    <path d="M 745 308 L 745 384 A 72.5 8 0 0 0 890 384 L 890 308 Z" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+    <ellipse cx="817.5" cy="308" rx="72.5" ry="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+    <text x="817.5" y="348.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">PostgreSQL 16</text>
+    <text x="817.5" y="362.0" text-anchor="middle" font-size="10" fill="#475569">greencity_operations_db</text>
+  </g>
+<line x1="710" y1="349" x2="745" y2="349" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
+<g filter="url(#shadow)">
+<rect x="1020" y="290" width="290" height="118" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+<path d="M 1020 300 Q 1020 290 1030 290 L 1300 290 Q 1310 290 1310 300 L 1310 318 L 1020 318 Z" fill="#7c3aed"/>
+<text x="1165.0" y="309" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">MS4 · Municipal Resources</text>
+<text x="1165.0" y="336" text-anchor="middle" font-size="11" fill="#334155">Spring Boot 3.3 · Port :8084</text>
+<text x="1165.0" y="352" text-anchor="middle" font-size="11" fill="#334155">Eureka ID: MS4-MUNICIPAL-RESOURCES</text>
+<text x="1165.0" y="368" text-anchor="middle" font-size="11" fill="#334155">Route: /api/v1/vehicles/**, /reservations/**</text>
+<text x="1165.0" y="384" text-anchor="middle" font-size="11" fill="#334155">Vehicles, Bins, Equipment, Stock, KPIs</text>
+</g>
+
+  <g filter="url(#shadow)">
+    <path d="M 1345 308 L 1345 384 A 72.5 8 0 0 0 1490 384 L 1490 308 Z" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+    <ellipse cx="1417.5" cy="308" rx="72.5" ry="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+    <text x="1417.5" y="348.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MySQL 8</text>
+    <text x="1417.5" y="362.0" text-anchor="middle" font-size="10" fill="#475569">greencity_resources_db</text>
+  </g>
+<line x1="1310" y1="349" x2="1345" y2="349" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+<g filter="url(#shadow)">
+<rect x="420" y="455" width="1070" height="74" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 420 465 Q 420 455 430 455 L 1480 455 Q 1490 455 1490 465 L 1490 483 L 420 483 Z" fill="#b45309"/>
+<text x="955.0" y="474" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">RabbitMQ Event Broker (:5672 AMQP / :15672 Management UI)</text>
+<text x="955.0" y="501" text-anchor="middle" font-size="11" fill="#334155">Topic Exchange: greencity.events (Durable Queues + DLX / DLQ + Idempotency Keys)</text>
+<text x="955.0" y="517" text-anchor="middle" font-size="11" fill="#334155">Events: ComplaintValidated · TaskAssigned · TaskCompleted · ResourceReserved</text>
+</g>
+<g filter="url(#shadow)">
+<rect x="640" y="585" width="380" height="128" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8"/>
+<path d="M 640 595 Q 640 585 650 585 L 1010 585 Q 1020 585 1020 595 L 1020 613 L 640 613 Z" fill="#0f766e"/>
+<text x="830.0" y="604" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">MS5 · Shared AI &amp; Recommendation (All 4 Members)</text>
+<text x="830.0" y="631" text-anchor="middle" font-size="11" fill="#334155">Python 3.13 / FastAPI · Port :8085</text>
+<text x="830.0" y="647" text-anchor="middle" font-size="11" fill="#334155">Eureka ID: MS5-AI-RECOMMENDATION</text>
+<text x="830.0" y="663" text-anchor="middle" font-size="11" fill="#334155">Route: /api/v1/recommendations/**</text>
+<text x="830.0" y="679" text-anchor="middle" font-size="11" fill="#334155">Top-3 Candidate Ranking, Explanations, Feedback &amp; Models</text>
+<text x="830.0" y="695" text-anchor="middle" font-size="11" fill="#334155">Phase 2: Image Classification &amp; Priority Prediction</text>
+</g>
+
+  <g filter="url(#shadow)">
+    <path d="M 1065 608 L 1065 687 A 77.5 8 0 0 0 1220 687 L 1220 608 Z" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5"/>
+    <ellipse cx="1142.5" cy="608" rx="77.5" ry="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5"/>
+    <text x="1142.5" y="649.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MongoDB 7</text>
+    <text x="1142.5" y="663.5" text-anchor="middle" font-size="10" fill="#475569">greencity_ai_db</text>
+  </g>
+<line x1="1020" y1="649" x2="1065" y2="649" stroke="#0d9488" stroke-width="2" marker-end="url(#arrow-dark)"/>
+<line x1="117" y1="230" x2="117" y2="275" stroke="#334155" stroke-width="2" marker-end="url(#arrow-dark)"/>
+<line x1="195" y1="335" x2="240" y2="335" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+<text x="217" y="325" text-anchor="middle" font-size="10" font-weight="700" fill="#0284c7">HTTPS</text>
+<path d="M 117 395 L 117 560" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow-orange)"/>
+<text x="124" y="485" font-size="10" font-weight="600" fill="#b45309">OIDC Login / JWT</text>
+<path d="M 195 625 L 240 625" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow-orange)"/>
+<text x="217" y="615" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b45309">JWK</text>
+<line x1="350" y1="175" x2="420" y2="175" stroke="#c2410c" stroke-width="1.8" stroke-dasharray="6 3" marker-end="url(#arrow-orange)"/>
+<text x="385" y="168" text-anchor="middle" font-size="9.5" fill="#c2410c">/complaints/**</text>
+<line x1="350" y1="340" x2="420" y2="340" stroke="#c2410c" stroke-width="1.8" stroke-dasharray="6 3" marker-end="url(#arrow-orange)"/>
+<text x="385" y="333" text-anchor="middle" font-size="9.5" fill="#c2410c">/tasks/**</text>
+<line x1="350" y1="640" x2="640" y2="640" stroke="#c2410c" stroke-width="1.8" stroke-dasharray="6 3" marker-end="url(#arrow-orange)"/>
+<text x="385" y="633" text-anchor="middle" font-size="9.5" fill="#c2410c">/recommendations/**</text>
+<path d="M 350 112 L 1165 112 L 1165 125" fill="none" stroke="#c2410c" stroke-width="1.6" stroke-dasharray="6 3" marker-end="url(#arrow-orange)"/>
+<text x="900" y="107" text-anchor="middle" font-size="9.5" fill="#c2410c">/api/v1/employees/** , /api/v1/vehicles/** , /api/v1/reservations/** (via lb://)</text>
+<line x1="710" y1="395" x2="1020" y2="395" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<text x="865" y="412" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0284c7">Sync OpenFeign: Reserve Vehicle/Equip (201/409)</text>
+<path d="M 420 212 L 398 212 L 398 612 L 640 612" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<rect x="445" y="596" width="175" height="16" rx="3" fill="#f8fafc"/><text x="532" y="608" text-anchor="middle" font-size="10" font-weight="700" fill="#0284c7">Sync OpenFeign: Top-3 Ranking</text>
+<path d="M 1020 610 L 1530 610 L 1530 184 L 1495 184" fill="none" stroke="#0284c7" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+<text x="1520" y="430" text-anchor="middle" font-size="10" font-weight="700" fill="#0284c7" transform="rotate(-90 1520 430)">Sync REST: MS5 -&gt; MS2 Availability</text>
+<path d="M 640 682 L 505 682 L 505 408" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+<rect x="455" y="554" width="102" height="16" rx="3" fill="#f8fafc"/><text x="506" y="566" text-anchor="middle" font-size="10" font-weight="700" fill="#0284c7">Sync: Workload</text>
+<path d="M 620 243 L 620 262 L 935 262 L 935 455" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrow-green)"/>
+<rect x="875" y="340" width="120" height="16" rx="3" fill="#f8fafc"/><text x="935" y="352" text-anchor="middle" font-size="9.5" font-weight="700" fill="#15803d">pub ComplaintValidated</text>
+<line x1="650" y1="408" x2="650" y2="455" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrow-green)"/>
+<text x="656" y="437" font-size="9.5" font-weight="700" fill="#15803d">pub TaskAssigned/Completed</text>
+<line x1="1165" y1="408" x2="1165" y2="455" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrow-green)"/>
+<text x="1172" y="437" font-size="9.5" font-weight="700" fill="#15803d">pub ResourceReserved / sub</text>
+<line x1="830" y1="529" x2="830" y2="585" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrow-green)"/>
+<text x="836" y="560" font-size="9.5" font-weight="700" fill="#15803d">sub TaskCompleted</text>
+<g filter="url(#shadow)">
+<rect x="385" y="780" width="340" height="145" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8"/>
+<path d="M 385 790 Q 385 780 395 780 L 715 780 Q 725 780 725 790 L 725 808 L 385 808 Z" fill="#c2410c"/>
+<text x="555.0" y="799" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Eureka Discovery Server (:8761)</text>
+<text x="555.0" y="826" text-anchor="middle" font-size="11" fill="#334155">Dynamic Service Registry &amp; Heartbeats (30s)</text>
+<text x="555.0" y="842" text-anchor="middle" font-size="11" fill="#334155">Registers Gateway, MS1–MS4, and MS5 (FastAPI)</text>
+<text x="555.0" y="858" text-anchor="middle" font-size="11" fill="#334155">Resolves lb:// service names without hardcoding IPs</text>
+</g>
+<g filter="url(#shadow)">
+<rect x="755" y="780" width="420" height="145" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+<path d="M 755 790 Q 755 780 765 780 L 1165 780 Q 1175 780 1175 790 L 1175 808 L 755 808 Z" fill="#1d4ed8"/>
+<text x="965.0" y="799" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Spring Cloud Config Server (:8888)</text>
+<text x="965.0" y="826" text-anchor="middle" font-size="11" fill="#334155">Centralized Externalized Configuration (Backend/config-repo/)</text>
+<text x="965.0" y="842" text-anchor="middle" font-size="11" fill="#334155">Serves DB profiles (H2 local vs PostgreSQL/MySQL Docker),</text>
+<text x="965.0" y="858" text-anchor="middle" font-size="11" fill="#334155">RabbitMQ, Eureka, and Resilience4j circuit-breaker settings</text>
+</g>
+<g filter="url(#shadow)">
+<rect x="1205" y="780" width="370" height="145" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>
+<path d="M 1205 790 Q 1205 780 1215 780 L 1565 780 Q 1575 780 1575 790 L 1575 808 L 1205 808 Z" fill="#334155"/>
+<text x="1390.0" y="799" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Protocol &amp; Boundary Legend</text>
+<text x="1390.0" y="826" text-anchor="middle" font-size="11" fill="#334155">— — Orange: External / Gateway HTTP (Bearer JWT)</text>
+<text x="1390.0" y="842" text-anchor="middle" font-size="11" fill="#334155">——— Blue: Synchronous Inter-Service (OpenFeign / REST)</text>
+<text x="1390.0" y="858" text-anchor="middle" font-size="11" fill="#334155">— — Green: Asynchronous Domain Events (RabbitMQ)</text>
+<text x="1390.0" y="874" text-anchor="middle" font-size="11" fill="#334155">··· Gray/Teal: Service Discovery / Centralized Config</text>
+</g>
+<line x1="555" y1="780" x2="555" y2="752" stroke="#475569" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow-dark)"/>
+<line x1="965" y1="780" x2="965" y2="752" stroke="#475569" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow-dark)"/>
+<line x1="350" y1="735" x2="385" y2="835" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-dark)"/>
+</svg>

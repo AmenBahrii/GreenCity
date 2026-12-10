@@ -1,0 +1,134 @@
+services:
+  postgres-ms1:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: greencity_citizen_db
+      POSTGRES_USER: greencity
+      POSTGRES_PASSWORD: greencity
+    ports: ["5433:5432"]
+    networks: [greencity-net]
+
+  postgres-ms2:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: greencity_hr_db
+      POSTGRES_USER: greencity
+      POSTGRES_PASSWORD: greencity
+    ports: ["5434:5432"]
+    networks: [greencity-net]
+
+  postgres-ms3:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: greencity_operations_db
+      POSTGRES_USER: greencity
+      POSTGRES_PASSWORD: greencity
+    ports: ["5435:5432"]
+    networks: [greencity-net]
+
+  mysql-ms4:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: greencity_resources_db
+      MYSQL_USER: greencity
+      MYSQL_PASSWORD: greencity
+      MYSQL_ROOT_PASSWORD: root
+    ports: ["3307:3306"]
+    networks: [greencity-net]
+
+  mongodb-ms5:
+    image: mongo:7
+    ports: ["27018:27017"]
+    networks: [greencity-net]
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    networks: [greencity-net]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports: ["8180:8080"]
+    networks: [greencity-net]
+
+  eureka-server:
+    build: ./eureka-server
+    ports: ["8761:8761"]
+    networks: [greencity-net]
+
+  config-server:
+    build: ./config-server
+    environment:
+      CONFIG_REPO_PATH: file:/config-repo
+      EUREKA_ENABLED: "true"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    volumes:
+      - ./config-repo:/config-repo:ro
+    ports: ["8888:8888"]
+    depends_on: [eureka-server]
+    networks: [greencity-net]
+
+  api-gateway:
+    build: ./api-gateway
+    environment:
+      EUREKA_ENABLED: "true"
+      EUREKA_URI: http://eureka-server:8761/eureka/
+    ports: ["8080:8080"]
+    depends_on: [eureka-server]
+    networks: [greencity-net]
+
+  ms1-citizen-complaint:
+    build: ./microservices/ms1-citizen-complaint
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports: ["8081:8081"]
+    depends_on: [postgres-ms1, eureka-server, config-server, rabbitmq]
+    networks: [greencity-net]
+
+  ms2-human-resources:
+    build: ./microservices/ms2-human-resources
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports: ["8082:8082"]
+    depends_on: [postgres-ms2, eureka-server, config-server, rabbitmq]
+    networks: [greencity-net]
+
+  ms3-field-operations:
+    build: ./microservices/ms3-field-operations
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports: ["8083:8083"]
+    depends_on: [postgres-ms3, eureka-server, config-server, rabbitmq]
+    networks: [greencity-net]
+
+  ms4-municipal-resources:
+    build: ./microservices/ms4-municipal-resources
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports: ["8084:8084"]
+    depends_on: [mysql-ms4, eureka-server, config-server, rabbitmq]
+    networks: [greencity-net]
+
+  ms5-ai-recommendation:
+    build: ./microservices/ms5-ai-recommendation
+    environment:
+      MONGO_URI: mongodb://mongodb-ms5:27017/greencity_ai_db
+      EUREKA_SERVER: http://eureka-server:8761/eureka/
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    ports: ["8085:8085"]
+    depends_on: [mongodb-ms5, eureka-server, rabbitmq]
+    networks: [greencity-net]
+
+  frontend:
+    build: ../Frontend
+    ports: ["4200:80"]
+    depends_on: [api-gateway, keycloak]
+    networks: [greencity-net]
+
+networks:
+  greencity-net:
+    driver: bridge
