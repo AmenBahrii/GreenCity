@@ -26,8 +26,53 @@ spring:
           uri: lb://MS5-AI-RECOMMENDATION
           predicates:
             - Path=/api/v1/recommendations/**,/api/v1/models/**
+        - id: ms1-prefix
+          uri: lb://MS1-CITIZEN-COMPLAINT
+          predicates:
+            - Path=/ms1/**
+          filters:
+            - StripPrefix=1
+        - id: ms2-prefix
+          uri: lb://MS2-HUMAN-RESOURCES
+          predicates:
+            - Path=/ms2/**
+          filters:
+            - StripPrefix=1
+        - id: ms3-prefix
+          uri: lb://MS3-FIELD-OPERATIONS
+          predicates:
+            - Path=/ms3/**
+          filters:
+            - StripPrefix=1
+        - id: ms4-prefix
+          uri: lb://MS4-MUNICIPAL-RESOURCES
+          predicates:
+            - Path=/ms4/**
+          filters:
+            - StripPrefix=1
+        - id: ms5-prefix
+          uri: lb://MS5-AI-RECOMMENDATION
+          predicates:
+            - Path=/ms5/**
+          filters:
+            - StripPrefix=1
 eureka:
   client:
-    enabled: ${EUREKA_ENABLED:false}
+    enabled: ${EUREKA_ENABLED:true}
     service-url:
       defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: ms1-citizen-complaint
+        url: /ms1/v3/api-docs
+      - name: ms2-human-resources
+        url: /ms2/v3/api-docs
+      - name: ms3-field-operations
+        url: /ms3/v3/api-docs
+      - name: ms4-municipal-resources
+        url: /ms4/v3/api-docs
+      - name: ms5-ai-recommendation
+        url: /ms5/openapi.json

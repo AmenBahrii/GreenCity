@@ -1,10 +1,28 @@
+import os
+from contextlib import asynccontextmanager
+import py_eureka_client.eureka_client as eureka_client
 from fastapi import FastAPI
 from app.models import CandidateScoreDTO, RecommendationRequestDTO, RecommendationResponseDTO
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await eureka_client.init_async(
+        eureka_server=os.getenv("EUREKA_SERVER_URL", "http://localhost:8761/eureka/"),
+        app_name="ms5-ai-recommendation",
+        instance_port=int(os.getenv("SERVER_PORT", "8085")),
+    )
+    try:
+        yield
+    finally:
+        await eureka_client.stop_async()
+
 
 app = FastAPI(
     title="MS5 — Shared AI & Intelligent Recommendation Service",
     description="GreenCity shared AI recommendation microservice (MongoDB 7 + FastAPI)",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 
