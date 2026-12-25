@@ -42,9 +42,17 @@ services:
     networks: [greencity-net]
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
-    ports: ["5672:5672", "15672:15672"]
-    networks: [greencity-net]
+      image: rabbitmq:4.3-management
+      container_name: greencity-rabbitmq
+      hostname: rabbitmq
+      ports: [ "5672:5672", "15672:15672" ]
+      environment:
+        RABBITMQ_DEFAULT_USER: greencity
+        RABBITMQ_DEFAULT_PASS: greencity
+      volumes:
+        - rabbitmq-data:/var/lib/rabbitmq
+      networks:
+        - greencity-net
 
   keycloak:
     image: quay.io/keycloak/keycloak:24.0
@@ -118,7 +126,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongodb-ms5:27017/greencity_ai_db
       EUREKA_SERVER: http://eureka-server:8761/eureka/
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: amqp://greencity:greencity@rabbitmq:5672/
     ports: ["8085:8085"]
     depends_on: [mongodb-ms5, eureka-server, rabbitmq]
     networks: [greencity-net]
@@ -132,3 +140,6 @@ services:
 networks:
   greencity-net:
     driver: bridge
+
+volumes:
+  rabbitmq-data:
