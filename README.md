@@ -11,10 +11,10 @@ GreenCity is a microservices-based smart-city platform connecting citizens, muni
 
 | Owner | Service ID | Domain | Tech Stack | Port | Database |
 |---|---|---|---|---|---|
-| | `ms1-citizen-complaint` | Citizen & Complaint Management | Java 21 / Spring Boot 3.3 | `8081` | **PostgreSQL 16** (`greencity_citizen_db`) |
-| | `ms2-human-resources` | Human Resources Management | Java 21 / Spring Boot 3.3 | `8082` | **PostgreSQL 16** (`greencity_hr_db`) |
-| | `ms3-field-operations` | Field Operations & Maintenance | Java 21 / Spring Boot 3.3 | `8083` | **PostgreSQL 16** (`greencity_operations_db`) |
-| | `ms4-municipal-resources` | Municipal Resources & Environment | Java 21 / Spring Boot 3.3 | `8084` | **MySQL 8** (`greencity_resources_db`) |
+| | `ms1-citizen-complaint` | Citizen & Complaint Management | Java 17 / Spring Boot 3.3 | `8081` | **PostgreSQL 16** (`greencity_citizen_db`) |
+| | `ms2-human-resources` | Human Resources Management | Java 17 / Spring Boot 3.3 | `8082` | **PostgreSQL 16** (`greencity_hr_db`) |
+| | `ms3-field-operations` | Field Operations & Maintenance | Java 17 / Spring Boot 3.3 | `8083` | **PostgreSQL 16** (`greencity_operations_db`) |
+| | `ms4-municipal-resources` | Municipal Resources & Environment | Java 17 / Spring Boot 3.3 | `8084` | **MySQL 8** (`greencity_resources_db`) |
 | | `ms5-ai-recommendation` | Shared AI Recommendation Engine | Python 3.13 / FastAPI | `8085` | **MongoDB 7** (`greencity_ai_db`) |
 
 ### Shared Platform & Infrastructure
