@@ -3,6 +3,12 @@ server:
 spring:
   application:
     name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/greencity}
+          jwk-set-uri: ${KEYCLOAK_JWK_URI:http://localhost:8180/realms/greencity/protocol/openid-connect/certs}
   cloud:
     gateway:
       routes:
@@ -21,7 +27,7 @@ spring:
         - id: ms4-municipal-resources
           uri: lb://MS4-MUNICIPAL-RESOURCES
           predicates:
-            - Path=/api/v1/vehicles/**,/api/v1/bins/**,/api/v1/equipment/**,/api/v1/stock/**,/api/v1/reservations/**,/api/v1/indicators/**
+            - Path=/api/v1/vehicles/**,/api/v1/bins/**,/api/v1/equipment/**,/api/v1/stock/**,/api/v1/reservations/**,/api/v1/indicators/**,/api/v1/maintenance/**
         - id: ms5-ai-recommendation
           uri: lb://MS5-AI-RECOMMENDATION
           predicates:
