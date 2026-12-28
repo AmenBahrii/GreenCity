@@ -54,11 +54,12 @@ GreenCity strictly enforces **Database per Service**: no cross-service SQL joins
 ## 4. Inter-Service Communication & Resilience
 
 - **Synchronous (`OpenFeign` + Eureka):** Used when the caller needs an immediate answer (`MS1 → MS5` top-3 recommendations, `MS5 → MS2` HR profiles/availability, `MS5 → MS3` active task counts, `MS3 → MS4` conflict-checked resource reservation).
-- **Asynchronous (`RabbitMQ`):** Used for decoupled state notifications (`ComplaintValidated`, `TaskAssigned`, `TaskCompleted`, `ResourceReserved`) with DLX/DLQ and idempotent consumers.
+- **Asynchronous (`RabbitMQ`):** Used for decoupled state notifications (`ComplaintValidated`, `TaskAssigned`, `TaskStarted`, `TaskCompleted`, `ResourceReserved`) with DLX/DLQ and idempotent consumers. Events are saved with the data first (outbox), so none is lost while RabbitMQ is down.
 - **Failure Handling (Resilience4j Fallbacks):**
   - If `MS5` is down when validating a complaint, `MS1` completes validation and lets the admin assign manually via `MS2`/`MS3`.
-  - If `MS4` is down during reservation, `MS3` places the task in `PENDING_RESOURCES` and retries without losing the task.
-  - If `MS2` or `MS3` is unreachable, `MS5` returns `503 Service Unavailable` (or degraded score warning) rather than fabricating rankings.
+  - If `MS4` is down during reservation, `MS3` keeps the employee assigned and puts the task in `PENDING_RESOURCES`; the admin retries from the task page.
+  - If `MS2` is unreachable, `MS5` returns `503 Service Unavailable` rather than inventing employees, and `MS3` refuses assignments. If only `MS3` is unreachable, `MS5` still ranks, with a warning that workloads were not counted.
+  - If `RabbitMQ` is down, everything synchronous still works and events are sent when it is back.
 
 ---
 

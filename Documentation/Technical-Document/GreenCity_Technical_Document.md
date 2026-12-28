@@ -111,7 +111,8 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | `GET` | `/api/v1/complaints/{id}` | Get complaint details & history | `200 OK`, `404 Not Found` |
 | `PUT` | `/api/v1/complaints/{id}/validate` | Admin validates & triggers MS5 recommendation | `200 OK`, `400`, `403 Forbidden`, `404`, `409 Conflict` |
 | `PUT` | `/api/v1/complaints/{id}/reject` | Admin rejects complaint with reason | `200 OK`, `400`, `403 Forbidden`, `404`, `409 Conflict` |
-| `POST` | `/api/v1/complaints/{id}/attachments` | Attach complaint photo/file metadata | `201 Created`, `400`, `404 Not Found` |
+| `POST` | `/api/v1/complaints/{id}/attachments` | Upload a photo or PDF (multipart, 5 MB at most) | `201 Created`, `400`, `404 Not Found`, `413 Payload Too Large` |
+| `GET` | `/api/v1/complaints/{id}/attachments/files/{name}` | Read an uploaded file | `200 OK`, `403`, `404` |
 | `GET`/`POST` | `/api/v1/cities` | List or register municipality | `200 OK`, `201 Created`, `403`, `409` |
 
 
@@ -121,7 +122,10 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | Method | URI | Purpose | Status Codes |
 |---|---|---|---|
 | `POST` | `/api/v1/employees` | Register municipal employee | `201 Created`, `400`, `403`, `409 Conflict` |
-| `GET` | `/api/v1/employees/{id}` | Retrieve employee profile & specialties | `200 OK`, `404 Not Found` |
+| `GET` | `/api/v1/employees` & `/api/v1/employees/{id}` | List the city's employees / read one with specialties | `200 OK`, `404 Not Found` |
+| `GET` | `/api/v1/employees/me` | The signed-in employee's own record, linked by verified email at first sign-in | `200 OK`, `404` |
+| `PATCH` | `/api/v1/employees/{id}/status` | Change the employment status | `200 OK`, `400`, `403`, `404` |
+| `GET`/`POST` | `/api/v1/specialties` | List or add specialties | `200 OK`, `201 Created`, `409` |
 | `GET` | `/api/v1/employees/availability` | Compute available employees (`cityId`, `specialty`, `date`) | `200 OK`, `400 Bad Request` |
 | `POST` | `/api/v1/employees/{id}/specialties` | Link specialty & certification | `201 Created`, `400`, `404`, `409` |
 | `POST` | `/api/v1/employees/{id}/schedules` | Define `WorkSchedule` entries | `201 Created`, `400`, `404` |
@@ -134,11 +138,13 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | Method | URI | Purpose | Status Codes |
 |---|---|---|---|
 | `POST` | `/api/v1/tasks` | Create operational task (or auto-created via event) | `201 Created`, `400`, `403` |
-| `GET` | `/api/v1/tasks/{id}` | Retrieve task, assignments, and evidence | `200 OK`, `404 Not Found` |
+| `GET` | `/api/v1/tasks` & `/api/v1/tasks/{id}` | List tasks (`complaintId`, `status`) / read one with assignment, evidence and history | `200 OK`, `403`, `404 Not Found` |
 | `GET` | `/api/v1/tasks/workload` | Active tasks & deadlines per employee (for MS5) | `200 OK`, `400` |
-| `POST` | `/api/v1/tasks/{id}/assign` | Assign employee(s), verify MS2, reserve MS4 resources | `200 OK`, `400`, `403`, `404`, `409 Conflict` |
+| `POST` | `/api/v1/tasks/{id}/assign` | Assign an employee, verify MS2, reserve MS4 resources | `200 OK`, `400`, `403`, `404`, `409 Conflict`, `503 Service Unavailable` |
+| `PUT` | `/api/v1/tasks/{id}/resources` | Retry or change the reservation of a task in `PENDING_RESOURCES` | `200 OK`, `400`, `403`, `404`, `409`, `503` |
 | `PATCH` | `/api/v1/tasks/{id}/status` | Employee updates task lifecycle status | `200 OK`, `400`, `403`, `404`, `409` |
-| `POST` | `/api/v1/tasks/{id}/evidence` | Upload before/after evidence metadata | `201 Created`, `400`, `404` |
+| `POST` | `/api/v1/tasks/{id}/evidence` | Upload a before/after photo or PDF (multipart, 5 MB at most) | `201 Created`, `400`, `404`, `413` |
+| `GET` | `/api/v1/tasks/{id}/files/{name}` | Read an evidence file | `200 OK`, `403`, `404` |
 | `POST` | `/api/v1/tasks/{id}/operations` | Log `OperationRecord` (quantity, unit, materials) | `201 Created`, `400`, `404` |
 | `PUT` | `/api/v1/tasks/{id}/verify` | Admin verifies work & emits `TaskCompleted` | `200 OK`, `403`, `404`, `409` |
 
@@ -175,13 +181,15 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | Caller → Callee | Mode & Tech | Payload / Event | Justification | Unavailability / Failure Behavior |
 |---|---|---|---|---|
 | **MS1 → MS5** | **Sync** (`OpenFeign`) | `RecommendationRequestDTO` → Top 3 candidates | Admin needs immediate suggestions while reviewing a complaint in the UI. | **Resilience4j Fallback:** Validation still succeeds; returns `recommendationFallback: true` so admin can select employees manually via MS2/MS3. |
-| **MS5 → MS2** | **Sync** (`HTTP/REST` via Eureka) | `GET /employees/availability` | Live schedules, leave, and overtime must be current at ranking time. | Returns `503 Service Unavailable` (or degraded score warning if local cache exists); never fabricates unavailable employee data. |
-| **MS5 → MS3** | **Sync** (`HTTP/REST` via Eureka) | `GET /tasks/workload` | Active assignments and deadlines must be fresh to avoid overloading workers. | Circuit breaker fallback uses baseline workload `0` with explicit `"workloadUnavailable"` warning flag in explanation. |
-| **MS3 → MS2** | **Sync** (`OpenFeign`) | `GET /employees/{id}` | Must confirm employee exists and is `ACTIVE` before creating `TaskAssignment`. | Fallback rejects assignment with `503 Service Unavailable` ("HR validation unavailable") to prevent invalid assignments. |
-| **MS3 → MS4** | **Sync** (`OpenFeign`) | `POST /reservations` | Must guarantee immediate conflict detection (`201` vs. `409`) so two tasks do not book the same truck. | **Fallback:** Creates task in `PENDING_RESOURCES` status and logs an admin alert/retry instead of losing the assignment. |
+| **MS5 → MS2** | **Sync** (`HTTP/REST` via Eureka) | `GET /employees/availability` | Live schedules, leave, and overtime must be current at ranking time. | Returns `503 Service Unavailable`; never invents employee data. |
+| **MS5 → MS3** | **Sync** (`HTTP/REST` via Eureka) | `GET /tasks/workload` | Active assignments and deadlines must be fresh to avoid overloading workers. | The ranking is still returned, with a `warning` and "workload unknown" in each explanation. |
+| **MS3 → MS2** | **Sync** (`OpenFeign`) | `GET /employees/{id}` | Must confirm employee exists and is `ACTIVE` before creating `TaskAssignment`. | Assignment refused with `503 Service Unavailable`; the task is unchanged. |
+| **MS3 → MS4** | **Sync** (`OpenFeign`) | `POST /reservations` | Must guarantee immediate conflict detection (`201` vs. `409`) so two tasks do not book the same truck. | **Fallback:** the employee stays assigned and the task waits in `PENDING_RESOURCES`. The administrator retries from the task page (`PUT /tasks/{id}/resources`). |
 | **MS1 → MS3** | **Async** (`RabbitMQ`) | `ComplaintValidated` | MS1 should not block waiting for task persistence in MS3. | Persisted in RabbitMQ durable queue + DLX/DLQ; MS3 consumer is idempotent on `complaintId`. |
-| **MS3 → MS1, MS5** | **Async** (`RabbitMQ`) | `TaskAssigned`, `TaskCompleted` | Multiple downstream services react independently (MS1 updates complaint & notifies citizen; MS5 updates `taskOutcome`; MS4 releases reservations). | Durable queues + `eventId` deduplication + DLQ for manual replay. |
-| **MS4 → MS3** | **Async** (`RabbitMQ`) | `ResourceReserved` | Audit trail / confirmation event after reservation succeeds or retry succeeds. | Idempotent consumer updates reservation confirmation status on MS3 task. |
+| **MS3 → MS1, MS4, MS5** | **Async** (`RabbitMQ`) | `TaskAssigned`, `TaskStarted`, `TaskCompleted` | Services react independently: MS1 moves the complaint to `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`; MS4 releases reservations on completion; MS5 stores the outcome. | Durable queues + `eventId` deduplication + DLQ for manual replay. |
+| **MS4 → MS3** | **Async** (`RabbitMQ`) | `ResourceReserved` | Confirms a reservation; also unblocks a task when the answer of the synchronous call was lost. | Idempotent consumer updates the MS3 task. |
+
+**Outbox:** MS1, MS3 and MS4 save each event in an `outbox_events` table in the same transaction as the change itself. A sender publishes it every 500 ms and marks it sent once RabbitMQ confirms. If RabbitMQ is down, no event is lost: it leaves when RabbitMQ is back.
 
 ---
 

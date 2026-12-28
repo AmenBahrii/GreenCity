@@ -54,7 +54,7 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 
 ## Phase 4 — Individual Microservice Contracts & Failure Scenarios (I1, I2)
 - [x] Define complete **REST API endpoint tables** (URIs, HTTP methods, DTO summary, HTTP status codes `200/201/204/400/401/403/404/409/503`) for **MS1, MS2, MS3, MS4, and MS5**
-- [x] Define complete **RabbitMQ Event Catalog** (`ComplaintValidated`, `TaskAssigned`, `TaskCompleted`, `ResourceReserved`, DLX/DLQ, idempotency key)
+- [x] Define complete **RabbitMQ Event Catalog** (`ComplaintValidated`, `TaskAssigned`, `TaskStarted`, `TaskCompleted`, `ResourceReserved`, DLX/DLQ, idempotency key)
 - [x] Define **Service Unavailability / Fallback Behavior** for every cross-service dependency (Resilience4j fallbacks for MS1→MS5, MS3→MS4, MS5→MS2/MS3)
 - [ ] **Individual Mastery Check:** Each student must memorize and be ready to explain in ≤1 minute:
   - Their service's entities, enums, DB choice + justification
@@ -84,6 +84,13 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 - [x] `Frontend/` — Angular 19/20 project skeleton (`package.json`, `Dockerfile`, `nginx.conf`, Keycloak login, role guards and menus, feature shells for Complaints, HR, Operations, Resources, AI Recommendations)
 - [x] Verified `mvn test` passing across `MS1`–`MS4` (context + MockMvc `/hello`), plus MS5 Python syntax (`py_compile`)
 - [ ] Run and verify locally before defense that **each member's microservice compiles and starts cleanly** on their laptop for the live Git/IDE demo
+
+### Main flow (built and tested)
+- [x] Report with photos → validate → top 3 → assign → reserve → start → evidence → verify → resolved, with screens for the 3 roles
+- [x] RabbitMQ events with outbox, dead letter queues and repeat-safe consumers
+- [x] Tested with MS2, MS3, MS4, MS5 and RabbitMQ unavailable one at a time
+- [ ] Rest of the class diagram: attendance, leave, stock, bins, maintenance, indicators, operation records
+- [ ] Update the `.tex`/`.pdf` technical document, class and use case diagrams, and slides to the finished code
 
 ---
 
