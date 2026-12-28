@@ -1,8 +1,9 @@
+# Shared by every service that reads the Config Server
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
 eureka:
   instance:
     prefer-ip-address: true

@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres-ms1:5432/greencity_citizen_db
+    driver-class-name: org.postgresql.Driver

@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres-ms2:5432/greencity_hr_db
+    driver-class-name: org.postgresql.Driver
