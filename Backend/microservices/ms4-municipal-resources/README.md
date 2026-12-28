@@ -2,10 +2,10 @@
 
 - **Owner:** [Member 4 Name]
 - **Port:** `8084`
-- **Production Database:** MySQL 8 (greencity_resources_db) (`H2` in-memory used for standalone local/test validation)
+- **Production Database:** MySQL 8 (greencity_resources_db) (`H2` in-memory for automated tests only)
 - **Base API Prefix:** `/api/v1/vehicles`
 
-## Run Standalone
+## Run Locally (start the Docker databases first)
 ```bash
 mvn spring-boot:run
 ```
