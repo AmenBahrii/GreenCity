@@ -36,6 +36,10 @@ x-service-env: &service-env
   RABBITMQ_USER: ${RABBITMQ_USER}
   RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
 
+# Inside Docker the token keys are fetched from the Keycloak container;
+# the issuer stays http://localhost:8180/realms/greencity, the address the browser uses
+x-keycloak-jwks: &keycloak-jwks http://keycloak:8080/realms/greencity/protocol/openid-connect/certs
+
 services:
   # ---------- Infrastructure (always started) ----------
   postgres-ms1:
@@ -122,6 +126,8 @@ services:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_HEALTH_ENABLED: "true"
+      # Tokens always name this address as issuer, whichever address asked for them
+      KC_HOSTNAME_URL: http://localhost:8180
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ../Documentation/keycloak:/opt/keycloak/data/import:ro
@@ -170,6 +176,7 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx192m
       EUREKA_ENABLED: "true"
       EUREKA_URI: http://eureka-server:8761/eureka/
+      KEYCLOAK_JWK_URI: *keycloak-jwks
     ports: ["${GATEWAY_PORT:-8080}:8080"]
     depends_on:
       eureka-server: { condition: service_healthy }
@@ -245,6 +252,7 @@ services:
       MONGO_URI: mongodb://mongodb-ms5:27017/greencity_ai_db
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       INSTANCE_HOST: ms5-ai-recommendation
+      KEYCLOAK_JWK_URI: *keycloak-jwks
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
     ports: ["${MS5_PORT:-8085}:8085"]
     depends_on:

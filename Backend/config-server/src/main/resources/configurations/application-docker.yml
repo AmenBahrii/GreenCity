@@ -6,6 +6,12 @@ eureka:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # The issuer stays http://localhost:8180/..., the address the browser uses
+          jwk-set-uri: http://keycloak:8080/realms/greencity/protocol/openid-connect/certs
   jpa:
     hibernate:
       ddl-auto: update

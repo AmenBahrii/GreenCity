@@ -1,11 +1,39 @@
 {
   "realm": "greencity",
+  "displayName": "GreenCity",
   "enabled": true,
   "roles": {
     "realm": [
-      { "name": "CITIZEN", "description": "Citizen submitting and tracking environmental complaints" },
-      { "name": "ADMIN", "description": "Municipal administrator validating complaints and assigning tasks" },
-      { "name": "EMPLOYEE", "description": "Field employee executing tasks and logging evidence" }
+      {
+        "name": "CITIZEN",
+        "description": "Citizen submitting and tracking environmental complaints"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Municipal administrator validating complaints and assigning tasks"
+      },
+      {
+        "name": "EMPLOYEE",
+        "description": "Field employee executing tasks and logging evidence"
+      },
+      {
+        "name": "default-roles-greencity",
+        "description": "Given to every new account",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "CITIZEN",
+            "offline_access",
+            "uma_authorization"
+          ]
+        }
+      },
+      {
+        "name": "offline_access"
+      },
+      {
+        "name": "uma_authorization"
+      }
     ]
   },
   "clients": [
@@ -15,29 +43,139 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:4200/*"],
-      "webOrigins": ["http://localhost:4200"],
-      "attributes": { "pkce.code.challenge.method": "S256" }
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "city_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "city_id",
+            "claim.name": "city_id",
+            "jsonType.label": "long",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
     {
+      "id": "00000000-0000-4000-8000-000000000001",
       "username": "citizen1",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "citizen123", "temporary": false }],
-      "realmRoles": ["CITIZEN"]
+      "email": "citizen1@greencity.local",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Citizen",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "citizen123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CITIZEN"
+      ]
     },
     {
+      "id": "00000000-0000-4000-8000-000000000002",
       "username": "admin1",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
-      "realmRoles": ["ADMIN"]
+      "email": "admin1@greencity.local",
+      "emailVerified": true,
+      "firstName": "Tunis",
+      "lastName": "Admin",
+      "attributes": {
+        "city_id": [
+          "1"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
     },
     {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "username": "admin2",
+      "enabled": true,
+      "email": "admin2@greencity.local",
+      "emailVerified": true,
+      "firstName": "Ariana",
+      "lastName": "Admin",
+      "attributes": {
+        "city_id": [
+          "2"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
       "username": "employee1",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "employee123", "temporary": false }],
-      "realmRoles": ["EMPLOYEE"]
+      "email": "employee1@greencity.local",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Employee",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "employee123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "EMPLOYEE"
+      ]
     }
-  ]
+  ],
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "defaultRole": {
+    "name": "default-roles-greencity"
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}}, {\"name\": \"city_id\", \"displayName\": \"City ID (administrators only, id from MS1)\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false, \"validations\": {\"integer\": {\"min\": \"1\"}}}]}"
+          ]
+        }
+      }
+    ]
+  }
 }
