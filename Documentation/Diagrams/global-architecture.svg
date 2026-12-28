@@ -191,7 +191,7 @@
 <rect x="755" y="780" width="420" height="145" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
 <path d="M 755 790 Q 755 780 765 780 L 1165 780 Q 1175 780 1175 790 L 1175 808 L 755 808 Z" fill="#1d4ed8"/>
 <text x="965.0" y="799" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Spring Cloud Config Server (:8888)</text>
-<text x="965.0" y="826" text-anchor="middle" font-size="11" fill="#334155">Centralized Externalized Configuration (Backend/config-repo/)</text>
+<text x="965.0" y="826" text-anchor="middle" font-size="11" fill="#334155">Centralized Externalized Configuration (inside config-server)</text>
 <text x="965.0" y="842" text-anchor="middle" font-size="11" fill="#334155">Serves DB profiles (H2 local vs PostgreSQL/MySQL Docker),</text>
 <text x="965.0" y="858" text-anchor="middle" font-size="11" fill="#334155">RabbitMQ, Eureka, and Resilience4j circuit-breaker settings</text>
 </g>

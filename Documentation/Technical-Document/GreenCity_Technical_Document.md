@@ -90,7 +90,7 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 - **Keycloak (`:8180`):** Central identity provider (`greencity` realm) managing roles `CITIZEN`, `ADMIN`, and `EMPLOYEE`. The JWT `sub` claim acts as `keycloakUserId` across MS1/MS2 and `validatedBy` / `assignedBy` / `changedBy` audit fields.
 - **API Gateway (`:8080`):** Spring Cloud Gateway validating JWT signatures via Keycloak JWK Set, enforcing coarse route/role security (`401`/`403`), and routing via `lb://SERVICE-NAME` using Eureka.
 - **Eureka Server (`:8761`):** Service registry where MS1–MS4 (via `spring-cloud-starter-netflix-eureka-client`) and MS5 (via Eureka REST registration or `py_eureka_client`) register for dynamic discovery.
-- **Spring Cloud Config Server (`:8888`):** Serves centralized YAML/properties from `Backend/config-repo/` to MS1–MS4, API Gateway, and Eureka at startup.
+- **Spring Cloud Config Server (`:8888`):** Serves centralized YAML/properties from `Backend/config-server/src/main/resources/configurations/` to MS1–MS4 at startup (Docker profile).
 - **RabbitMQ (`:5672` / `:15672`):** Topic exchange `greencity.events` with per-consumer durable queues, Dead Letter Exchange/Queue (`DLX`/`DLQ`), and `eventId` idempotency keys.
 - **Docker & Docker Compose:** Containerizes every microservice, infrastructure server, and database on an isolated bridge network (`greencity-net`).
 

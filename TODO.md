@@ -72,7 +72,7 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 
 ## Phase 6 — Compiling & Runnable Skeletons (`Backend/` & `Frontend/`) (E4, E5, I3)
 - [x] `Backend/eureka-server/` — Spring Cloud Netflix Eureka Server (`:8761`)
-- [x] `Backend/config-server/` + `Backend/config-repo/` — Spring Cloud Config Server (`:8888`)
+- [x] `Backend/config-server/` (configuration in `src/main/resources/configurations/`) — Spring Cloud Config Server (`:8888`)
 - [x] `Backend/api-gateway/` — Spring Cloud Gateway (`:8080`) with routes for MS1–MS5
 - [x] `Backend/microservices/ms1-citizen-complaint/` (`:8081`) — Spring Boot skeleton + `/hello` + Swagger + packages + tests
 - [x] `Backend/microservices/ms2-human-resources/` (`:8082`) — Spring Boot skeleton + `/hello` + Swagger + packages + tests

@@ -24,7 +24,7 @@ GreenCity is a microservices-based smart-city platform connecting citizens, muni
 | **Frontend (Angular)** | `4200` | Single-page web portal for Citizens, Administrators, and Field Employees |
 | **API Gateway (`api-gateway`)** | `8080` | Single entry point, `lb://` Eureka routing, Keycloak OAuth2 JWT validation |
 | **Eureka Server (`eureka-server`)** | `8761` | Dynamic service registration and discovery |
-| **Config Server (`config-server`)** | `8888` | Centralized externalized configuration (`Backend/config-repo/`) |
+| **Config Server (`config-server`)** | `8888` | Centralized externalized configuration (`Backend/config-server/src/main/resources/configurations/`) |
 | **Keycloak** | `8180` | Identity provider, OIDC/JWT auth & RBAC (`CITIZEN`, `ADMIN`, `EMPLOYEE`) |
 | **RabbitMQ** | `5672` / `15672` | Asynchronous domain event broker (`greencity.events` topic exchange) |
 
@@ -47,7 +47,7 @@ GreenCity strictly enforces **Database per Service**: no cross-service SQL joins
 - **MS1, MS2, MS3 → PostgreSQL 16:** Strong ACID consistency, rich constraint checking, and geospatial-ready indexing for coordinates, schedules, and task state histories.
 - **MS4 → MySQL 8:** Reliable transactional row-locking for stock movements and conflict-free vehicle/equipment reservations.
 - **MS5 → MongoDB 7:** Schema-flexible document storage for variable candidate score breakdowns, human-readable AI explanations, feedback payloads, and model version metadata.
-- **Local / Test Profile (`H2` / `SQLite`):** Zero-dependency standalone startup for Validation 1 verification and automated unit tests.
+- **Automated tests (`H2`):** Tests use an in-memory database and need neither Docker nor Eureka. Local runs use the Docker databases.
 
 ---
 
@@ -69,7 +69,6 @@ GreenCity/
 ├── Backend/
 │   ├── api-gateway/
 │   ├── config-server/
-│   ├── config-repo/
 │   ├── eureka-server/
 │   ├── docker-compose.yml
 │   └── microservices/
@@ -100,7 +99,7 @@ GreenCity/
 
 ### Quick Validation 1 Run (Individual Service Skeletons — Standalone Mode)
 
-Each Spring Boot service starts standalone (H2 local profile, Config/Eureka optional) to verify compilation and `/hello` + Swagger endpoints:
+Start the infrastructure first (see *Docker Compose* below). Each service then connects to its own database; Eureka is optional:
 
 ```bash
 # Compile & test all Java services + gateway/eureka/config-server
@@ -124,10 +123,19 @@ uvicorn app.main:app --host 0.0.0.0 --port 8085 --reload
 # Test: http://localhost:8085/hello  |  Swagger: http://localhost:8085/docs
 ```
 
-### Run Full Stack with Docker Compose (Integration Phase)
+### Docker Compose
+
+First time only: copy `Backend/.env.example` to `Backend/.env`, and change any port already used on your computer.
 
 ```bash
-docker compose -f Backend/docker-compose.yml up --build
+# Coding: databases, RabbitMQ and Keycloak only; run the services from your IDE
+docker compose -f Backend/docker-compose.yml up -d
+
+# Demo: everything
+docker compose -f Backend/docker-compose.yml --profile full up -d --build
+
+# Stop (data is kept)
+docker compose -f Backend/docker-compose.yml --profile full down
 ```
 
 ---

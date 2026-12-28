@@ -46,7 +46,7 @@ Every member must be ready to answer these independently:
    - **Keycloak:** Issues signed OIDC JWTs (`CITIZEN`, `ADMIN`, `EMPLOYEE`).
    - **API Gateway:** Single entry point; validates JWT signatures via JWK and routes `/api/v1/...` to `lb://SERVICE-NAME`.
    - **Eureka:** Service registry so services discover each other dynamically without hardcoded IPs.
-   - **Config Server:** Externalizes centralized configuration (`Backend/config-repo/`) across environments.
+   - **Config Server:** Externalizes centralized configuration (`Backend/config-server/src/main/resources/configurations/`) across environments.
 5. **When do you use OpenFeign (sync) vs. RabbitMQ (async)?**  
    - **OpenFeign (Sync):** Caller needs an immediate decision (`MS1 → MS5` ranking, `MS3 → MS4` reservation conflict check `201`/`409`).
    - **RabbitMQ (Async):** Fire-and-forget state reactions (`ComplaintValidated`, `TaskAssigned`, `TaskCompleted`) with DLX/DLQ and idempotent consumers.
