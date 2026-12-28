@@ -11,6 +11,8 @@ async def lifespan(app: FastAPI):
         eureka_server=os.getenv("EUREKA_SERVER_URL", "http://localhost:8761/eureka/"),
         app_name="ms5-ai-recommendation",
         instance_port=int(os.getenv("SERVER_PORT", "8085")),
+        # Set explicitly: auto-detection can pick a disconnected network adapter
+        instance_host=os.getenv("INSTANCE_HOST", "localhost"),
     )
     try:
         yield
