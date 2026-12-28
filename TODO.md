@@ -25,7 +25,7 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 ---
 
 ## Phase 2 — Topic, Functional Analysis & Architecture Fixes (E1, E2, E3, E4)
-- [x] Write formal Problem Statement, Objectives, 4 Actors (`Citizen`, `Administrator`, `Municipal Employee`, `City/System Admin`), and Priority Scenario
+- [x] Write formal Problem Statement, Objectives, 3 Actors (`Citizen`, `Administrator` limited to their own city, `Municipal Employee`), and Priority Scenario
 - [x] Separate **Core MVP** (`MS1`–`MS4` + `MS5` Top-3 Employee Recommendation) from **Phase 2 / Optional** (`MS5` image classification & priority prediction)
 - [x] Choose & justify dedicated DB per microservice:
   - `MS1` Citizen & Complaint → **PostgreSQL 16**
@@ -81,7 +81,7 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 - [x] `Backend/microservices/ms5-ai-recommendation/` (`:8085`) — Python/FastAPI skeleton + `/hello` + `/docs` + Pydantic stubs
 - [x] `Backend/docker-compose.yml` — Full stack definition (Postgres x3, MySQL, MongoDB, RabbitMQ, Keycloak, Config, Eureka, Gateway, MS1–MS5, Frontend)
 - [x] `Documentation/keycloak/greencity-realm.json` & `Documentation/GreenCity.postman_collection.json` — Realm roles (`CITIZEN`, `ADMIN`, `EMPLOYEE`) + smoke test collection
-- [x] `Frontend/` — Angular 19/20 project skeleton (`package.json`, `Dockerfile`, `nginx.conf`, Keycloak auth guard/interceptor stubs, feature shells for Complaints, HR, Operations, Resources, AI Recommendations)
+- [x] `Frontend/` — Angular 19/20 project skeleton (`package.json`, `Dockerfile`, `nginx.conf`, Keycloak login, role guards and menus, feature shells for Complaints, HR, Operations, Resources, AI Recommendations)
 - [x] Verified `mvn test` passing across `MS1`–`MS4` (context + MockMvc `/hello`), plus MS5 Python syntax (`py_compile`)
 - [ ] Run and verify locally before defense that **each member's microservice compiles and starts cleanly** on their laptop for the live Git/IDE demo
 

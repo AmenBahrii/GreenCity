@@ -86,8 +86,8 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 ## 5. Technical Architecture & Technology Stack
 
 ### 5.1 Required Stack Mapping
-- **Frontend (`:4200`):** **Angular 19+** Single-Page Application using `keycloak-angular` / `keycloak-js` (OIDC Authorization Code + PKCE). Sends all API requests exclusively through the API Gateway with `Authorization: Bearer <JWT>`.
-- **Keycloak (`:8180`):** Central identity provider (`greencity` realm) managing roles `CITIZEN`, `ADMIN`, and `EMPLOYEE`. The JWT `sub` claim acts as `keycloakUserId` across MS1/MS2 and `validatedBy` / `assignedBy` / `changedBy` audit fields.
+- **Frontend (`:4200`):** **Angular 19+** Single-Page Application using `keycloak-js` (OIDC Authorization Code + PKCE). Sends all API requests exclusively through the API Gateway with `Authorization: Bearer <JWT>`.
+- **Keycloak (`:8180`):** Central identity provider (`greencity` realm) managing roles `CITIZEN`, `ADMIN`, and `EMPLOYEE`. Citizens register themselves; each administrator carries a `city_id` claim and manages only that city. The JWT `sub` claim acts as `keycloakUserId` across MS1/MS2 and `validatedBy` / `assignedBy` / `changedBy` audit fields.
 - **API Gateway (`:8080`):** Spring Cloud Gateway validating JWT signatures via Keycloak JWK Set, enforcing coarse route/role security (`401`/`403`), and routing via `lb://SERVICE-NAME` using Eureka.
 - **Eureka Server (`:8761`):** Service registry where MS1–MS4 (via `spring-cloud-starter-netflix-eureka-client`) and MS5 (via Eureka REST registration or `py_eureka_client`) register for dynamic discovery.
 - **Spring Cloud Config Server (`:8888`):** Serves centralized YAML/properties from `Backend/config-server/src/main/resources/configurations/` to MS1–MS4 at startup (Docker profile).
@@ -205,5 +205,5 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | **Cross-service integration delays** | High | Lock REST DTOs and RabbitMQ schemas early; test with OpenAPI/Swagger + Postman collection. |
 | **Service unavailability cascading** | High | Wrap OpenFeign clients with Resilience4j timeouts & explicit fallback paths (MS1→MS5, MS3→MS4). |
 | **Duplicate RabbitMQ events** | Medium | Enforce unique `eventId` idempotency keys and configure Dead Letter Queues (`DLX`/`DLQ`). |
-| **Keycloak JWT mismatch across services** | Medium | Centralize JWT verification at API Gateway + shared realm export (`greencity-realm.json`). |
+| **Keycloak JWT mismatch across services** | Medium | Verify the JWT at the API Gateway and again in every service, with one issuer and a shared realm export (`greencity-realm.json`). |
 | **MS5 Python service discovery mismatch** | Medium | Register MS5 explicitly with Eureka via `py_eureka_client` / REST heartbeat and configure Gateway fallback route in Docker. |

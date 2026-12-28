@@ -138,6 +138,10 @@ docker compose -f Backend/docker-compose.yml --profile full up -d --build
 docker compose -f Backend/docker-compose.yml --profile full down
 ```
 
+### Log in
+
+With the full stack running, open `http://localhost:4200`. Test accounts, roles, and how to get a token for Swagger or Postman: [Documentation/keycloak/README.md](Documentation/keycloak/README.md).
+
 ---
 
 ## 7. Documentation & Deliverables

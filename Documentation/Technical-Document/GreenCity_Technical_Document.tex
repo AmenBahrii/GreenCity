@@ -87,10 +87,10 @@ Each service owns an isolated database. Cross-service \texttt{@ManyToOne} JPA ma
 \section{Global Technical Architecture}
 \begin{itemize}[leftmargin=*]
   \item \textbf{Frontend (:4200):} Angular SPA integrating Keycloak OIDC (Authorization Code + PKCE); communicates exclusively through the API Gateway.
-  \item \textbf{API Gateway (:8080):} Spring Cloud Gateway verifying Keycloak JWT signatures, enforcing RBAC (\texttt{401}/\texttt{403}), and routing to \texttt{lb://SERVICE-NAME}.
+  \item \textbf{API Gateway (:8080):} Spring Cloud Gateway verifying Keycloak JWT signatures (checked again by every service), enforcing RBAC (\texttt{401}/\texttt{403}), and routing to \texttt{lb://SERVICE-NAME}.
   \item \textbf{Eureka Server (:8761):} Service registry for Spring Boot services and MS5 FastAPI registration.
   \item \textbf{Spring Cloud Config Server (:8888):} Centralized configuration repository (\texttt{Backend/config-server/src/main/resources/configurations/}).
-  \item \textbf{Keycloak (:8180):} Identity provider (\texttt{greencity} realm, roles \texttt{CITIZEN}, \texttt{ADMIN}, \texttt{EMPLOYEE}).
+  \item \textbf{Keycloak (:8180):} Identity provider (\texttt{greencity} realm, roles \texttt{CITIZEN}, \texttt{ADMIN}, \texttt{EMPLOYEE}). Each administrator carries a \texttt{city\_id} claim and manages only that city.
   \item \textbf{RabbitMQ (:5672 / :15672):} Topic exchange \texttt{greencity.events} with durable queues, DLX/DLQ, and idempotent event handling.
   \item \textbf{Docker Compose:} Orchestrates all containers on the \texttt{greencity-net} bridge network.
 \end{itemize}
