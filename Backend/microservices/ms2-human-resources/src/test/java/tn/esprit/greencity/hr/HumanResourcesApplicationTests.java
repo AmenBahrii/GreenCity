@@ -1,5 +1,6 @@
 package tn.esprit.greencity.hr;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,5 +24,12 @@ class HumanResourcesApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.service").value("ms2-human-resources"))
                 .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void otherPathsNeedAToken() throws Exception {
+        mockMvc.perform(get("/api/v1/anything")).andExpect(status().isUnauthorized());
+        // Past the security check, nothing exists at this address
+        mockMvc.perform(get("/api/v1/anything").with(jwt())).andExpect(status().isNotFound());
     }
 }
