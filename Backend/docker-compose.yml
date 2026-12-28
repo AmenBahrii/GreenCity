@@ -1,142 +1,271 @@
+# Two modes, one file (run from the repository root):
+#   Coding: docker compose -f Backend/docker-compose.yml up -d
+#           databases, RabbitMQ and Keycloak only; start services from your IDE
+#   Demo:   docker compose -f Backend/docker-compose.yml --profile full up -d --build
+#           everything
+# First time: copy Backend/.env.example to Backend/.env
+
+name: greencity
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  mem_limit: 192m
+  networks: [greencity-net]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+
+x-java-service: &java-service
+  profiles: [full]
+  mem_limit: 512m
+  networks: [greencity-net]
+
+x-java-health: &java-health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 90s
+
+x-service-env: &service-env
+  SPRING_PROFILES_ACTIVE: docker
+  JAVA_TOOL_OPTIONS: -Xmx256m
+  DB_USER: ${DB_USER}
+  DB_PASSWORD: ${DB_PASSWORD}
+  RABBITMQ_USER: ${RABBITMQ_USER}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
 services:
+  # ---------- Infrastructure (always started) ----------
   postgres-ms1:
-    image: postgres:16-alpine
+    <<: *postgres
     environment:
       POSTGRES_DB: greencity_citizen_db
-      POSTGRES_USER: greencity
-      POSTGRES_PASSWORD: greencity
-    volumes:
-      - postgres-ms1-data:/var/lib/postgresql/data
+      POSTGRES_USER: ${DB_USER:?copy Backend/.env.example to Backend/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["postgres-ms1-data:/var/lib/postgresql/data"]
     ports: ["5433:5432"]
-    networks: [greencity-net]
 
   postgres-ms2:
-    image: postgres:16-alpine
+    <<: *postgres
     environment:
       POSTGRES_DB: greencity_hr_db
-      POSTGRES_USER: greencity
-      POSTGRES_PASSWORD: greencity
+      POSTGRES_USER: ${DB_USER:?copy Backend/.env.example to Backend/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["postgres-ms2-data:/var/lib/postgresql/data"]
     ports: ["5434:5432"]
-    networks: [greencity-net]
 
   postgres-ms3:
-    image: postgres:16-alpine
+    <<: *postgres
     environment:
       POSTGRES_DB: greencity_operations_db
-      POSTGRES_USER: greencity
-      POSTGRES_PASSWORD: greencity
+      POSTGRES_USER: ${DB_USER:?copy Backend/.env.example to Backend/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["postgres-ms3-data:/var/lib/postgresql/data"]
     ports: ["5435:5432"]
-    networks: [greencity-net]
 
   mysql-ms4:
     image: mysql:8.0
+    mem_limit: 640m
     environment:
       MYSQL_DATABASE: greencity_resources_db
-      MYSQL_USER: greencity
-      MYSQL_PASSWORD: greencity
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes: ["mysql-ms4-data:/var/lib/mysql"]
     ports: ["3307:3306"]
     networks: [greencity-net]
+    healthcheck:
+      # Over TCP on purpose: MySQL's temporary first-start server only answers on the socket
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD -e 'SELECT 1' $$MYSQL_DATABASE"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   mongodb-ms5:
     image: mongo:7
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 512m
+    volumes: ["mongodb-ms5-data:/data/db"]
     ports: ["27018:27017"]
     networks: [greencity-net]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
 
   rabbitmq:
-      image: rabbitmq:4.3-management
-      container_name: greencity-rabbitmq
-      hostname: rabbitmq
-      ports: [ "5672:5672", "15672:15672" ]
-      environment:
-        RABBITMQ_DEFAULT_USER: greencity
-        RABBITMQ_DEFAULT_PASS: greencity
-      volumes:
-        - rabbitmq-data:/var/lib/rabbitmq
-      networks:
-        - greencity-net
+    image: rabbitmq:4.3-management
+    container_name: greencity-rabbitmq
+    hostname: rabbitmq
+    mem_limit: 512m
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    ports: ["5672:5672", "15672:15672"]
+    networks: [greencity-net]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
 
   keycloak:
     image: quay.io/keycloak/keycloak:24.0
-    command: start-dev
+    # The realm file is imported only if the realm does not exist yet
+    command: ["start-dev", "--import-realm"]
+    mem_limit: 768m
     environment:
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ../Documentation/keycloak:/opt/keycloak/data/import:ro
     ports: ["8180:8080"]
     networks: [greencity-net]
+    healthcheck:
+      # The image has no curl or wget
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /realms/greencity HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; head -1 <&3 | grep -q 200"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
 
+  # ---------- Application (profile "full") ----------
   eureka-server:
+    <<: *java-service
     build: ./eureka-server
+    mem_limit: 384m
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx192m
     ports: ["8761:8761"]
-    networks: [greencity-net]
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8761/actuator/health"]
 
   config-server:
+    <<: *java-service
     build: ./config-server
+    mem_limit: 384m
     environment:
-      CONFIG_REPO_PATH: file:/config-repo
-      EUREKA_ENABLED: "true"
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-    volumes:
-      - ./config-repo:/config-repo:ro
-    ports: ["8888:8888"]
-    depends_on: [eureka-server]
-    networks: [greencity-net]
-
-  api-gateway:
-    build: ./api-gateway
-    environment:
+      JAVA_TOOL_OPTIONS: -Xmx192m
       EUREKA_ENABLED: "true"
       EUREKA_URI: http://eureka-server:8761/eureka/
-    ports: ["8080:8080"]
-    depends_on: [eureka-server]
-    networks: [greencity-net]
+    ports: ["8888:8888"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/actuator/health"]
+
+  api-gateway:
+    <<: *java-service
+    build: ./api-gateway
+    mem_limit: 384m
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx192m
+      EUREKA_ENABLED: "true"
+      EUREKA_URI: http://eureka-server:8761/eureka/
+    ports: ["${GATEWAY_PORT:-8080}:8080"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
 
   ms1-citizen-complaint:
+    <<: *java-service
     build: ./microservices/ms1-citizen-complaint
     environment:
-      SPRING_PROFILES_ACTIVE: docker
-    ports: ["8081:8081"]
-    depends_on: [postgres-ms1, eureka-server, config-server, rabbitmq]
-    networks: [greencity-net]
+      <<: *service-env
+    ports: ["${MS1_PORT:-8081}:8081"]
+    depends_on:
+      postgres-ms1: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/actuator/health"]
 
   ms2-human-resources:
+    <<: *java-service
     build: ./microservices/ms2-human-resources
     environment:
-      SPRING_PROFILES_ACTIVE: docker
-    ports: ["8082:8082"]
-    depends_on: [postgres-ms2, eureka-server, config-server, rabbitmq]
-    networks: [greencity-net]
+      <<: *service-env
+    ports: ["${MS2_PORT:-8082}:8082"]
+    depends_on:
+      postgres-ms2: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/actuator/health"]
 
   ms3-field-operations:
+    <<: *java-service
     build: ./microservices/ms3-field-operations
     environment:
-      SPRING_PROFILES_ACTIVE: docker
-    ports: ["8083:8083"]
-    depends_on: [postgres-ms3, eureka-server, config-server, rabbitmq]
-    networks: [greencity-net]
+      <<: *service-env
+    ports: ["${MS3_PORT:-8083}:8083"]
+    depends_on:
+      postgres-ms3: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/actuator/health"]
 
   ms4-municipal-resources:
+    <<: *java-service
     build: ./microservices/ms4-municipal-resources
     environment:
-      SPRING_PROFILES_ACTIVE: docker
-    ports: ["8084:8084"]
-    depends_on: [mysql-ms4, eureka-server, config-server, rabbitmq]
-    networks: [greencity-net]
+      <<: *service-env
+    ports: ["${MS4_PORT:-8084}:8084"]
+    depends_on:
+      mysql-ms4: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8084/actuator/health"]
 
   ms5-ai-recommendation:
+    profiles: [full]
     build: ./microservices/ms5-ai-recommendation
+    mem_limit: 256m
     environment:
       MONGO_URI: mongodb://mongodb-ms5:27017/greencity_ai_db
-      EUREKA_SERVER: http://eureka-server:8761/eureka/
-      RABBITMQ_URL: amqp://greencity:greencity@rabbitmq:5672/
-    ports: ["8085:8085"]
-    depends_on: [mongodb-ms5, eureka-server, rabbitmq]
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      INSTANCE_HOST: ms5-ai-recommendation
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+    ports: ["${MS5_PORT:-8085}:8085"]
+    depends_on:
+      mongodb-ms5: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
     networks: [greencity-net]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8085/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   frontend:
+    profiles: [full]
     build: ../Frontend
+    mem_limit: 64m
     ports: ["4200:80"]
-    depends_on: [api-gateway, keycloak]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
     networks: [greencity-net]
 
 networks:
@@ -144,5 +273,10 @@ networks:
     driver: bridge
 
 volumes:
-  rabbitmq-data:
   postgres-ms1-data:
+  postgres-ms2-data:
+  postgres-ms3-data:
+  mysql-ms4-data:
+  mongodb-ms5-data:
+  rabbitmq-data:
+  keycloak-data:
