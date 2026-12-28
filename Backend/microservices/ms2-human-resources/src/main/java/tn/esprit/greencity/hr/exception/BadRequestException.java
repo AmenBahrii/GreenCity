@@ -1,0 +1,7 @@
+package tn.esprit.greencity.hr.exception;
+
+public class BadRequestException extends RuntimeException {
+    public BadRequestException(String message) {
+        super(message);
+    }
+}
