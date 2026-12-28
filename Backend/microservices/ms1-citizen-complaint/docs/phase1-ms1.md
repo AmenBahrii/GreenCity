@@ -15,7 +15,7 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
   - `h2` is still kept in `pom.xml` (`runtime` scope). During Step 1–6 development tests ran against in-memory H2; after Step 6, `application.properties` was updated externally to point to local Docker PostgreSQL on port `5433`.
 - **Dependencies kept for later phases:** `spring-boot-starter-amqp`, `spring-cloud-starter-openfeign`, `spring-cloud-starter-config`, `spring-cloud-starter-netflix-eureka-client`, and `spring-cloud-starter-circuitbreaker-resilience4j` (added in `pom.xml`).
 - **IDs:** All entities use `Long` with `@GeneratedValue(strategy = GenerationType.IDENTITY)`.
-- **Temporary authentication:** Until Keycloak JWT is added in Phase 2, callers send `X-User-Id` and `X-User-Role` (`CITIZEN` or `ADMIN`) headers.
+- **Authentication:** every request carries a Keycloak access token (`Authorization: Bearer ...`). It replaced the temporary `X-User-Id` / `X-User-Role` headers of Phase 1. Accounts and tokens: [Keycloak guide](../../../../Documentation/keycloak/README.md).
 
 ### Data Model Summary
 
@@ -32,15 +32,16 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 ### What was built and why
 - Set up the foundations shared by every endpoint before adding business features:
   1. Enabled automatic schema updates (`spring.jpa.hibernate.ddl-auto=update`) while keeping `eureka.client.enabled=${EUREKA_ENABLED:true}`.
-  2. Isolated temporary header-based authentication inside **one single class** (`CurrentUser`) so Phase 2 (Keycloak JWT) only needs to replace that class.
+  2. Isolated the caller's identity inside **one single class** (`CurrentUser`), which now reads it from the Keycloak token.
   3. Added a single `@RestControllerAdvice` (`GlobalExceptionHandler`) and a consistent JSON error record (`ApiError`) for `400`, `401`, `403`, `404`, and `409` responses.
-  4. Configured Swagger UI (`/swagger-ui.html`) with `X-User-Id` and `X-User-Role` header security schemes so endpoints can be tested directly in the browser.
+  4. Configured Swagger UI (`/swagger-ui.html`) with a bearer-token security scheme so endpoints can be tested directly in the browser.
   5. Removed the placeholder `GET /api/v1/complaints` stub from `HelloController` while keeping `GET /hello`.
 
 ### Main files
 - `src/main/resources/application.properties` — Local runtime configuration (port `8081`, PostgreSQL on `localhost:5433`, `ddl-auto=update`, `open-in-view=false`, RabbitMQ auto-config excluded, Eureka toggle `EUREKA_ENABLED`, Swagger path `/swagger-ui.html`, Actuator `health,info,prometheus`).
 - `src/main/resources/application-docker.properties` — Docker runtime configuration (PostgreSQL on `postgres-ms1:5432`, Config Server, Eureka, RabbitMQ).
-- `src/main/java/tn/esprit/greencity/citizen/security/CurrentUser.java` — Reads `X-User-Id` and `X-User-Role` from the active HTTP request. Trims values and accepts case-insensitive roles (`CITIZEN`, `ADMIN`). Provides `requireIdentity()`, `userId()`, `role()`, `isAdmin()`, `requireRole(Role)`, `requireOwnerOrAdmin(String)`, and `requireOwner(String)`.
+- `src/main/java/tn/esprit/greencity/citizen/security/SecurityConfig.java` — Requires a valid Keycloak token on everything except `/hello`, health, metrics and the API documentation. Answers `401` as an `ApiError`.
+- `src/main/java/tn/esprit/greencity/citizen/security/CurrentUser.java` — Reads the user (`sub`), role and `city_id` from the token. Provides `requireIdentity()`, `requireRole(Role...)`, `requireAdminOf(cityId)`, `requireOwnerOrAdminOf(owner, cityId)` and `requireOwner(owner)`.
 - `src/main/java/tn/esprit/greencity/citizen/exception/ApiError.java` — Response record with `timestamp`, `status`, `error`, `message`, `path`, and optional `fieldErrors` (omitted when `null`).
 - `src/main/java/tn/esprit/greencity/citizen/exception/BadRequestException.java` — Maps to `400`.
 - `src/main/java/tn/esprit/greencity/citizen/exception/UnauthorizedException.java` — Maps to `401`.
@@ -48,7 +49,7 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 - `src/main/java/tn/esprit/greencity/citizen/exception/ResourceNotFoundException.java` — Maps to `404`.
 - `src/main/java/tn/esprit/greencity/citizen/exception/ConflictException.java` — Maps to `409`.
 - `src/main/java/tn/esprit/greencity/citizen/exception/GlobalExceptionHandler.java` — Handles Bean Validation errors (`MethodArgumentNotValidException`, `ConstraintViolationException`), malformed JSON, type mismatches, missing request params, domain exceptions, and `DataIntegrityViolationException` (`409`).
-- `src/main/java/tn/esprit/greencity/citizen/config/OpenApiConfig.java` — Defines OpenAPI info and registers `X-User-Id` and `X-User-Role` API-key header schemes globally.
+- `src/main/java/tn/esprit/greencity/citizen/config/OpenApiConfig.java` — Defines OpenAPI info and registers the Keycloak bearer token scheme globally.
 - `src/main/java/tn/esprit/greencity/citizen/controller/HelloController.java` — Keeps only `GET /hello`.
 
 ### Endpoints & errors
@@ -108,13 +109,13 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 | `GET` | `/api/v1/cities?includeInactive=false` | `CITIZEN` or `ADMIN` (`includeInactive=true` requires `ADMIN`) | `200 OK` (`List<CityResponse>`) | `401` missing headers, `403` invalid role or non-admin requesting inactive cities |
 | `GET` | `/api/v1/cities/{id}` | `CITIZEN` or `ADMIN` | `200 OK` (`CityResponse`) | `401`, `403` invalid role, `404` city not found |
 | `POST` | `/api/v1/cities` | `ADMIN` | `201 Created` (`Location` + `CityResponse`) | `400` validation, `401`, `403` non-admin, `409` duplicate `name + postalCode` |
-| `PUT` | `/api/v1/cities/{id}` | `ADMIN` | `200 OK` (`CityResponse`) | `400` validation, `401`, `403` non-admin, `404` not found, `409` duplicate with another city |
-| `DELETE` | `/api/v1/cities/{id}` | `ADMIN` | `204 No Content` (sets `isActive=false`) | `401`, `403` non-admin, `404` not found |
+| `PUT` | `/api/v1/cities/{id}` | `ADMIN` of this city | `200 OK` (`CityResponse`) | `400` validation, `401`, `403` non-admin or other city, `404` not found, `409` duplicate with another city |
+| `DELETE` | `/api/v1/cities/{id}` | `ADMIN` of this city | `204 No Content` (sets `isActive=false`) | `401`, `403` non-admin or other city, `404` not found |
 
 ### Tests
 - `src/test/java/tn/esprit/greencity/citizen/controller/CityControllerTest.java` (10 tests, `@ActiveProfiles("test")`):
   - `testProfileDoesNotSeedCities`
-  - `missingHeadersReturn401`
+  - `missingTokenReturns401`
   - `invalidRoleReturns403`
   - `adminCanCreateCityAndDuplicateCheckIsCaseInsensitive`
   - `createCityValidationErrorsReturn400`
@@ -152,7 +153,7 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 
 ### Tests
 - `src/test/java/tn/esprit/greencity/citizen/controller/CitizenProfileControllerTest.java` (6 tests, `@ActiveProfiles("test")`):
-  - `missingHeadersReturn401`
+  - `missingTokenReturns401`
   - `adminCannotAccessCitizenProfileEndpoints`
   - `getProfileReturns404WhenNotCreatedYet`
   - `citizenCanCreateAndUpdateOwnProfile`
@@ -169,7 +170,7 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
   - Citizens submit complaints **without** sending `cityId`; the city is copied from their `CitizenProfile` at creation time (missing profile or inactive home city returns `409`).
   - Moving to a new city later does **not** change existing complaints.
   - New complaints start with status `SUBMITTED` and priority `MEDIUM` if none is given, and automatically write an initial `ComplaintStatusHistory` row (`oldStatus = null`, `newStatus = SUBMITTED`, `changedBy = citizenId`, `comment = "Complaint submitted"`).
-  - Paginated listing uses JPA `Specification` so `ADMIN` sees complaints across all cities and can filter by `cityId` and `status`, while `CITIZEN` **always** has `citizenKeycloakId = currentUser.userId()` applied, so they can never see another citizen's complaints regardless of query filters.
+  - Paginated listing uses JPA `Specification` so `ADMIN` sees only the complaints of their own city and can filter by `status`, while `CITIZEN` **always** has `citizenKeycloakId = currentUser.userId()` applied, so they can never see another citizen's complaints regardless of query filters.
   - Update and hard delete are allowed **only** by the owner (not even `ADMIN`) and **only** while status is `SUBMITTED` (otherwise `409`). Hard delete cascades to `statusHistory` (and `attachments` once Step 5 was added).
 
 ### Main files
@@ -197,8 +198,8 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 | Method | Path | Who can call it | Response | Possible errors |
 |---|---|---|---|---|
 | `POST` | `/api/v1/complaints` | `CITIZEN` | `201 Created` (`Location` + `ComplaintResponse`) | `400` validation (incl. lat/lng range), `401`, `403` non-citizen, `409` missing profile or inactive home city |
-| `GET` | `/api/v1/complaints?cityId=&status=&page=&size=&sort=` | `CITIZEN` (own only) or `ADMIN` (all, filterable) | `200 OK` (`Page<ComplaintResponse>`) | `400` invalid filter param, `401`, `403` invalid role |
-| `GET` | `/api/v1/complaints/{id}` | Owner or `ADMIN` | `200 OK` (`ComplaintDetailResponse` with city, attachments, history) | `401`, `403` other citizen, `404` not found |
+| `GET` | `/api/v1/complaints?cityId=&status=&page=&size=&sort=` | `CITIZEN` (own only) or `ADMIN` (own city only) | `200 OK` (`Page<ComplaintResponse>`) | `400` invalid filter param, `401`, `403` invalid role |
+| `GET` | `/api/v1/complaints/{id}` | Owner or `ADMIN` of the city | `200 OK` (`ComplaintDetailResponse` with city, attachments, history) | `401`, `403` other citizen, `404` not found |
 | `PUT` | `/api/v1/complaints/{id}` | Owner only | `200 OK` (`ComplaintResponse`) | `400` validation, `401`, `403` non-owner (incl. `ADMIN`), `404` not found, `409` status is not `SUBMITTED` |
 | `DELETE` | `/api/v1/complaints/{id}` | Owner only | `204 No Content` (hard delete + cascades) | `401`, `403` non-owner (incl. `ADMIN`), `404` not found, `409` status is not `SUBMITTED` |
 
@@ -242,7 +243,7 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 
 ### Tests
 - `src/test/java/tn/esprit/greencity/citizen/controller/AttachmentControllerTest.java` (6 tests, `@ActiveProfiles("test")`):
-  - `missingHeadersReturn401`
+  - `missingTokenReturns401`
   - `ownerCanAddListAndSeeAttachmentsAndHistoryInComplaintDetails`
   - `validatesFileUrlAndFileType`
   - `enforcesOwnershipRules`
@@ -254,8 +255,8 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 ## Step 6 — Validate and Reject
 
 ### What was built and why
-- Lets an `ADMIN` approve (`validate`) or refuse (`reject`) complaints that are in `SUBMITTED` or `UNDER_REVIEW` status. Any other status returns `409`.
-- **Validate:** optional body with `priority` override. Records `validatedBy` (admin's `X-User-Id`), `validatedAt`, sets status to `VALIDATED`, appends a history row, and leaves two `// TODO (Phase 3)` markers where RabbitMQ event publishing (`ComplaintValidated`) and the OpenFeign call to MS5 will be added.
+- Lets an `ADMIN` of the complaint's city approve (`validate`) or refuse (`reject`) complaints that are in `SUBMITTED` or `UNDER_REVIEW` status. Any other status returns `409`.
+- **Validate:** optional body with `priority` override. Records `validatedBy` (the admin's Keycloak `sub`), `validatedAt`, sets status to `VALIDATED`, appends a history row, and leaves two `// TODO (Phase 3)` markers where RabbitMQ event publishing (`ComplaintValidated`) and the OpenFeign call to MS5 will be added.
 - **Reject:** requires a non-blank `reason` (max 500 chars), sets status to `REJECTED`, and stores the trimmed `reason` in the new history row's `comment`.
 - Both endpoints return `ComplaintDetailResponse` so callers immediately see the updated complaint, attachments, and history.
 
@@ -268,12 +269,12 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 ### Endpoints & errors
 | Method | Path | Who can call it | Response | Possible errors |
 |---|---|---|---|---|
-| `PUT` | `/api/v1/complaints/{id}/validate` | `ADMIN` | `200 OK` (`ComplaintDetailResponse`) | `400` invalid priority value, `401`, `403` non-admin, `404` not found, `409` status not `SUBMITTED` or `UNDER_REVIEW` |
-| `PUT` | `/api/v1/complaints/{id}/reject` | `ADMIN` | `200 OK` (`ComplaintDetailResponse`) | `400` missing/blank/too-long `reason`, `401`, `403` non-admin, `404` not found, `409` status not `SUBMITTED` or `UNDER_REVIEW` |
+| `PUT` | `/api/v1/complaints/{id}/validate` | `ADMIN` of the city | `200 OK` (`ComplaintDetailResponse`) | `400` invalid priority value, `401`, `403` non-admin, `404` not found, `409` status not `SUBMITTED` or `UNDER_REVIEW` |
+| `PUT` | `/api/v1/complaints/{id}/reject` | `ADMIN` of the city | `200 OK` (`ComplaintDetailResponse`) | `400` missing/blank/too-long `reason`, `401`, `403` non-admin, `404` not found, `409` status not `SUBMITTED` or `UNDER_REVIEW` |
 
 ### Tests
 - `src/test/java/tn/esprit/greencity/citizen/controller/ComplaintValidationControllerTest.java` (8 tests, `@ActiveProfiles("test")`):
-  - `missingHeadersReturn401`
+  - `missingTokenReturns401`
   - `citizenGets403OnValidateAndReject`
   - `adminCanValidateFromSubmittedWithoutBodyKeepingExistingPriority`
   - `adminCanValidateFromUnderReviewAndOverridePriority`
@@ -284,7 +285,9 @@ This document explains everything built in **Phase 1** of **MS1 (Citizen & Compl
 
 ---
 
-## Test Summary (Last Run After Step 6)
+## Test Summary (Phase 1, After Step 6)
+
+Phase 2 moved these tests to Keycloak tokens and added the city limit.
 
 Total: **60 tests, 0 failures, 0 errors, 0 skipped**
 
@@ -322,7 +325,7 @@ $env:EUREKA_ENABLED="false"
 mvn spring-boot:run "-Dspring-boot.run.arguments=--spring.datasource.url=jdbc:h2:mem:greencity_citizen_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE --spring.datasource.driver-class-name=org.h2.Driver --spring.datasource.username=sa --spring.datasource.password="
 ```
 
-On local runs (neither `docker` nor `test` profile), `CityDataInitializer` automatically seeds 3 cities if the `cities` table is empty: **Tunis** (`1000`), **Ariana** (`2080`), **Sfax** (`3000`).
+Except in tests, `CityDataInitializer` automatically seeds 3 cities if the `cities` table is empty: **Tunis** (`1000`), **Ariana** (`2080`), **Sfax** (`3000`).
 
 ### Run tests
 ```powershell
@@ -339,55 +342,56 @@ mvn test "-Dspring.datasource.url=jdbc:h2:mem:greencity_citizen_db;DB_CLOSE_DELA
 
 ### Swagger UI
 1. Open `http://localhost:8081/swagger-ui.html`.
-2. Click **Authorize** and set both headers:
-   - `X-User-Id`: e.g. `citizen-1` or `admin-1`
-   - `X-User-Role`: `CITIZEN` or `ADMIN`
+2. Click **Authorize** and paste an access token ([how to get one](../../../../Documentation/keycloak/README.md#get-a-token-for-swagger-postman-or-curl)).
 3. Try endpoints under **Cities**, **Citizen Profile**, **Complaints**, and **Attachments**.
 
 ### Quick end-to-end flow (`curl.exe` in PowerShell)
 ```powershell
-# 1. Check health / hello (no headers needed)
+# 0. Sign in as the citizen and as the administrator of Tunis (tokens last 5 minutes)
+$url = "http://localhost:8180/realms/greencity/protocol/openid-connect/token"
+$citizen = (Invoke-RestMethod -Method Post $url -Body @{ grant_type='password'; client_id='greencity-frontend'; username='citizen1'; password='citizen123' }).access_token
+$admin = (Invoke-RestMethod -Method Post $url -Body @{ grant_type='password'; client_id='greencity-frontend'; username='admin1'; password='admin123' }).access_token
+
+# 1. Check health / hello (no token needed)
 curl.exe http://localhost:8081/hello
 
 # 2. List seeded cities
-curl.exe -H "X-User-Id: citizen-1" -H "X-User-Role: CITIZEN" http://localhost:8081/api/v1/cities
+curl.exe -H "Authorization: Bearer $citizen" http://localhost:8081/api/v1/cities
 
 # 3. Set citizen home city (city id 1 = Tunis)
 curl.exe -X PUT http://localhost:8081/api/v1/citizens/me `
   -H "Content-Type: application/json" `
-  -H "X-User-Id: citizen-1" -H "X-User-Role: CITIZEN" `
+  -H "Authorization: Bearer $citizen" `
   -d '{\"cityId\":1}'
 
 # 4. Submit a complaint (priority defaults to MEDIUM, status SUBMITTED)
 curl.exe -X POST http://localhost:8081/api/v1/complaints `
   -H "Content-Type: application/json" `
-  -H "X-User-Id: citizen-1" -H "X-User-Role: CITIZEN" `
+  -H "Authorization: Bearer $citizen" `
   -d '{\"category\":\"OVERFLOWING_BIN\",\"title\":\"Bin full\",\"description\":\"Needs emptying\",\"latitude\":36.8065,\"longitude\":10.1815}'
 
 # 5. Add attachment metadata (owner only, while SUBMITTED)
 curl.exe -X POST http://localhost:8081/api/v1/complaints/1/attachments `
   -H "Content-Type: application/json" `
-  -H "X-User-Id: citizen-1" -H "X-User-Role: CITIZEN" `
+  -H "Authorization: Bearer $citizen" `
   -d '{\"fileUrl\":\"https://cdn.example.com/photos/bin.jpg\",\"fileType\":\"image/jpeg\"}'
 
 # 6. View full complaint details (city, attachments, history)
-curl.exe -H "X-User-Id: citizen-1" -H "X-User-Role: CITIZEN" http://localhost:8081/api/v1/complaints/1
+curl.exe -H "Authorization: Bearer $citizen" http://localhost:8081/api/v1/complaints/1
 
 # 7. Validate complaint as ADMIN (optional priority override)
 curl.exe -X PUT http://localhost:8081/api/v1/complaints/1/validate `
   -H "Content-Type: application/json" `
-  -H "X-User-Id: admin-1" -H "X-User-Role: ADMIN" `
+  -H "Authorization: Bearer $admin" `
   -d '{\"priority\":\"HIGH\"}'
 
-# 8. Filter complaints as ADMIN by city and status
-curl.exe -H "X-User-Id: admin-1" -H "X-User-Role: ADMIN" "http://localhost:8081/api/v1/complaints?cityId=1&status=VALIDATED&page=0&size=10"
+# 8. Filter the complaints of the ADMIN's city by status
+curl.exe -H "Authorization: Bearer $admin" "http://localhost:8081/api/v1/complaints?status=VALIDATED&page=0&size=10"
 ```
 
 ---
 
 ## What Is Left for Later Phases
-
-*(Also noted for completeness: **Phase 2** replaces `CurrentUser` with real Keycloak JWT validation using Spring Security OAuth2 Resource Server.)*
 
 ### Phase 3 — Inter-service Communication
 1. **Publish `ComplaintValidated` (MS1 → RabbitMQ → MS3):**

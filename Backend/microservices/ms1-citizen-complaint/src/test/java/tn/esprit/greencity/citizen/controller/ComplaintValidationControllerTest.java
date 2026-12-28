@@ -1,9 +1,12 @@
 package tn.esprit.greencity.citizen.controller;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static tn.esprit.greencity.citizen.security.TestTokens.admin;
+import static tn.esprit.greencity.citizen.security.TestTokens.citizen;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -27,7 +30,6 @@ import tn.esprit.greencity.citizen.repository.CityRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintStatusHistoryRepository;
 import tn.esprit.greencity.citizen.repository.ReportAttachmentRepository;
-import tn.esprit.greencity.citizen.security.CurrentUser;
 
 @SpringBootTest(properties = "eureka.client.enabled=false")
 @AutoConfigureMockMvc
@@ -86,7 +88,7 @@ class ComplaintValidationControllerTest {
     }
 
     @Test
-    void missingHeadersReturn401() throws Exception {
+    void missingTokenReturns401() throws Exception {
         Complaint complaint = saveComplaint(ComplaintStatus.SUBMITTED, Priority.MEDIUM);
 
         mockMvc.perform(put("/api/v1/complaints/{id}/validate", complaint.getId()))
@@ -103,14 +105,12 @@ class ComplaintValidationControllerTest {
         Complaint complaint = saveComplaint(ComplaintStatus.SUBMITTED, Priority.MEDIUM);
 
         mockMvc.perform(put("/api/v1/complaints/{id}/validate", complaint.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
 
         mockMvc.perform(put("/api/v1/complaints/{id}/reject", complaint.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RejectComplaintRequest("Duplicate"))))
                 .andExpect(status().isForbidden())
@@ -122,8 +122,7 @@ class ComplaintValidationControllerTest {
         Complaint complaint = saveComplaint(ComplaintStatus.SUBMITTED, Priority.MEDIUM);
 
         mockMvc.perform(put("/api/v1/complaints/{id}/validate", complaint.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                        .with(admin("admin-1", tunis.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("VALIDATED"))
                 .andExpect(jsonPath("$.priority").value("MEDIUM"))
@@ -140,8 +139,7 @@ class ComplaintValidationControllerTest {
         Complaint complaint = saveComplaint(ComplaintStatus.UNDER_REVIEW, Priority.LOW);
 
         mockMvc.perform(put("/api/v1/complaints/{id}/validate", complaint.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-2")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-2", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ValidateComplaintRequest(Priority.CRITICAL))))
                 .andExpect(status().isOk())
@@ -161,8 +159,7 @@ class ComplaintValidationControllerTest {
         Complaint underReview = saveComplaint(ComplaintStatus.UNDER_REVIEW, Priority.HIGH);
 
         mockMvc.perform(put("/api/v1/complaints/{id}/reject", submitted.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RejectComplaintRequest("  Duplicate report  "))))
                 .andExpect(status().isOk())
@@ -174,8 +171,7 @@ class ComplaintValidationControllerTest {
                 .andExpect(jsonPath("$.history[1].comment").value("Duplicate report"));
 
         mockMvc.perform(put("/api/v1/complaints/{id}/reject", underReview.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RejectComplaintRequest("Outside municipality"))))
                 .andExpect(status().isOk())
@@ -189,16 +185,14 @@ class ComplaintValidationControllerTest {
         Complaint complaint = saveComplaint(ComplaintStatus.SUBMITTED, Priority.MEDIUM);
 
         mockMvc.perform(put("/api/v1/complaints/{id}/reject", complaint.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RejectComplaintRequest("   "))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.reason").exists());
 
         mockMvc.perform(put("/api/v1/complaints/{id}/reject", complaint.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
@@ -217,14 +211,12 @@ class ComplaintValidationControllerTest {
             Complaint complaint = saveComplaint(invalidStatus, Priority.MEDIUM);
 
             mockMvc.perform(put("/api/v1/complaints/{id}/validate", complaint.getId())
-                            .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                            .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                            .with(admin("admin-1", tunis.getId())))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.status").value(409));
 
             mockMvc.perform(put("/api/v1/complaints/{id}/reject", complaint.getId())
-                            .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                            .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                            .with(admin("admin-1", tunis.getId()))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(new RejectComplaintRequest("Too late"))))
                     .andExpect(status().isConflict())
@@ -235,15 +227,32 @@ class ComplaintValidationControllerTest {
     @Test
     void validateAndRejectReturn404WhenComplaintMissing() throws Exception {
         mockMvc.perform(put("/api/v1/complaints/{id}/validate", 99999L)
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                        .with(admin("admin-1", tunis.getId())))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(put("/api/v1/complaints/{id}/reject", 99999L)
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RejectComplaintRequest("Missing"))))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminOfAnotherCityCannotValidateOrReject() throws Exception {
+        Complaint complaint = saveComplaint(ComplaintStatus.SUBMITTED, Priority.MEDIUM);
+        Long otherCity = tunis.getId() + 1;
+
+        mockMvc.perform(put("/api/v1/complaints/{id}/validate", complaint.getId())
+                        .with(admin("admin-2", otherCity)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/v1/complaints/{id}/reject", complaint.getId())
+                        .with(admin("admin-2", otherCity))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RejectComplaintRequest("Not mine"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/complaints/{id}", complaint.getId())
+                        .with(admin("admin-1", tunis.getId())))
+                .andExpect(jsonPath("$.status").value("SUBMITTED"));
     }
 }

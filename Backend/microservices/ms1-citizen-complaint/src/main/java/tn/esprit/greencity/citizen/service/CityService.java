@@ -67,6 +67,7 @@ public class CityService {
         currentUser.requireRole(Role.ADMIN);
 
         City city = getCityOrThrow(id);
+        currentUser.requireAdminOf(id);
 
         String name = request.name().trim();
         String region = request.region().trim();
@@ -92,6 +93,7 @@ public class CityService {
         currentUser.requireRole(Role.ADMIN);
 
         City city = getCityOrThrow(id);
+        currentUser.requireAdminOf(id);
         city.setActive(false);
         cityRepository.save(city);
     }

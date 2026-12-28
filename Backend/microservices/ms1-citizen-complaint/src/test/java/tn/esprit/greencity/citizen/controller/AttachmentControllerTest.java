@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static tn.esprit.greencity.citizen.security.TestTokens.admin;
+import static tn.esprit.greencity.citizen.security.TestTokens.citizen;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -31,7 +33,6 @@ import tn.esprit.greencity.citizen.repository.CityRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintStatusHistoryRepository;
 import tn.esprit.greencity.citizen.repository.ReportAttachmentRepository;
-import tn.esprit.greencity.citizen.security.CurrentUser;
 
 @SpringBootTest(properties = "eureka.client.enabled=false")
 @AutoConfigureMockMvc
@@ -94,8 +95,7 @@ class AttachmentControllerTest {
 
     private Long addAttachmentFor(String owner, Long complaintId, AttachmentRequest request) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/complaints/{id}/attachments", complaintId)
-                        .header(CurrentUser.HEADER_USER_ID, owner)
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen(owner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -104,7 +104,7 @@ class AttachmentControllerTest {
     }
 
     @Test
-    void missingHeadersReturn401() throws Exception {
+    void missingTokenReturns401() throws Exception {
         mockMvc.perform(get("/api/v1/complaints/{id}/attachments", complaintA.getId()))
                 .andExpect(status().isUnauthorized());
 
@@ -122,8 +122,7 @@ class AttachmentControllerTest {
         AttachmentRequest pdf = new AttachmentRequest("https://cdn.example.com/report.pdf", "application/pdf");
 
         mockMvc.perform(post("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(photo)))
                 .andExpect(status().isCreated())
@@ -139,22 +138,19 @@ class AttachmentControllerTest {
 
         // Owner sees all 3 attachments
         mockMvc.perform(get("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)));
 
         // Admin also sees all 3 attachments
         mockMvc.perform(get("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                        .with(admin("admin-1", complaintA.getCity().getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)));
 
         // GET /complaints/{id} includes both attachments and history
         mockMvc.perform(get("/api/v1/complaints/{id}", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.attachments", hasSize(3)))
                 .andExpect(jsonPath("$.history", hasSize(1)))
@@ -175,8 +171,7 @@ class AttachmentControllerTest {
                 new AttachmentRequest("", "")
         }) {
             mockMvc.perform(post("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                            .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                            .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                            .with(citizen("citizen-a"))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(invalid)))
                     .andExpect(status().isBadRequest())
@@ -191,35 +186,30 @@ class AttachmentControllerTest {
 
         // Other citizen cannot list, add, or delete
         mockMvc.perform(get("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-b")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-b")))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-b")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-b"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new AttachmentRequest("https://cdn.example.com/b.jpg", "image/jpeg"))))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(delete("/api/v1/complaints/{id}/attachments/{attId}", complaintA.getId(), attId)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-b")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-b")))
                 .andExpect(status().isForbidden());
 
         // Admin cannot add or delete (owner only)
         mockMvc.perform(post("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", complaintA.getCity().getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new AttachmentRequest("https://cdn.example.com/c.jpg", "image/jpeg"))))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(delete("/api/v1/complaints/{id}/attachments/{attId}", complaintA.getId(), attId)
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                        .with(admin("admin-1", complaintA.getCity().getId())))
                 .andExpect(status().isForbidden());
     }
 
@@ -232,16 +222,14 @@ class AttachmentControllerTest {
         complaintRepository.save(complaintA);
 
         mockMvc.perform(post("/api/v1/complaints/{id}/attachments", complaintA.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new AttachmentRequest("https://cdn.example.com/b.jpg", "image/jpeg"))))
                 .andExpect(status().isConflict());
 
         mockMvc.perform(delete("/api/v1/complaints/{id}/attachments/{attId}", complaintA.getId(), attId)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isConflict());
 
         // Restore SUBMITTED -> delete succeeds
@@ -249,8 +237,7 @@ class AttachmentControllerTest {
         complaintRepository.save(complaintA);
 
         mockMvc.perform(delete("/api/v1/complaints/{id}/attachments/{attId}", complaintA.getId(), attId)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isNoContent());
 
         assertThat(attachmentRepository.findById(attId)).isEmpty();
@@ -263,14 +250,12 @@ class AttachmentControllerTest {
 
         // citizen-a owns complaintA, cannot delete complaintB's attachment via complaintA URL
         mockMvc.perform(delete("/api/v1/complaints/{id}/attachments/{attId}", complaintA.getId(), attOnB)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isNotFound());
 
         // Hard deleting complaintB cascades and removes its attachment
         mockMvc.perform(delete("/api/v1/complaints/{id}", complaintB.getId())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-b")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-b")))
                 .andExpect(status().isNoContent());
 
         assertThat(attachmentRepository.findByComplaintIdOrderByUploadedAtAscIdAsc(complaintB.getId())).isEmpty();

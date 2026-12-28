@@ -46,6 +46,6 @@ class CityDataInitializerTest {
         Profile profile = CityDataInitializer.class.getAnnotation(Profile.class);
 
         assertThat(profile).isNotNull();
-        assertThat(profile.value()).containsExactly("!docker & !test");
+        assertThat(profile.value()).containsExactly("!test");
     }
 }

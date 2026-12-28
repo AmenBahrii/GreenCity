@@ -36,7 +36,7 @@ public class AttachmentController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Attachment added"),
             @ApiResponse(responseCode = "400", description = "Validation error (invalid URL or file type)"),
-            @ApiResponse(responseCode = "401", description = "Missing identity headers"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token"),
             @ApiResponse(responseCode = "403", description = "Only the owner can add attachments"),
             @ApiResponse(responseCode = "404", description = "Complaint not found"),
             @ApiResponse(responseCode = "409", description = "Complaint is not in SUBMITTED status")
@@ -53,11 +53,11 @@ public class AttachmentController {
     }
 
     @GetMapping
-    @Operation(summary = "List attachments of a complaint (owner or ADMIN)")
+    @Operation(summary = "List attachments of a complaint (owner or ADMIN of the city)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Attachments retrieved"),
-            @ApiResponse(responseCode = "401", description = "Missing identity headers"),
-            @ApiResponse(responseCode = "403", description = "Not owner or ADMIN"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token"),
+            @ApiResponse(responseCode = "403", description = "Neither the owner nor an ADMIN of the city"),
             @ApiResponse(responseCode = "404", description = "Complaint not found")
     })
     public ResponseEntity<List<AttachmentResponse>> listAttachments(@PathVariable Long id) {
@@ -68,7 +68,7 @@ public class AttachmentController {
     @Operation(summary = "Delete an attachment (owner only, while SUBMITTED)")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Attachment deleted"),
-            @ApiResponse(responseCode = "401", description = "Missing identity headers"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token"),
             @ApiResponse(responseCode = "403", description = "Only the owner can delete attachments"),
             @ApiResponse(responseCode = "404", description = "Complaint or attachment not found"),
             @ApiResponse(responseCode = "409", description = "Complaint is not in SUBMITTED status")

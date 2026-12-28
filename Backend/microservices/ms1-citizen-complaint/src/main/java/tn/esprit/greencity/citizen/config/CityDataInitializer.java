@@ -9,10 +9,11 @@ import tn.esprit.greencity.citizen.entity.City;
 import tn.esprit.greencity.citizen.repository.CityRepository;
 
 /**
- * Seeds sample municipalities for local standalone runs only when the table is empty.
+ * Seeds sample municipalities when the table is empty. Their ids (1, 2, 3) are the ones the
+ * test administrators of the Keycloak realm file are attached to.
  */
 @Component
-@Profile("!docker & !test")
+@Profile("!test")
 public class CityDataInitializer implements ApplicationRunner {
 
     private final CityRepository cityRepository;

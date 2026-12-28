@@ -1,31 +1,32 @@
 package tn.esprit.greencity.citizen.security;
 
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.Locale;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 import tn.esprit.greencity.citizen.exception.ForbiddenException;
 import tn.esprit.greencity.citizen.exception.UnauthorizedException;
 
 /**
- * Temporary local-development identity resolver reading X-User-Id and X-User-Role headers.
- * Isolated in a single class so Phase 2 (Keycloak JWT) only replaces this implementation.
+ * The caller, read from the Keycloak token: "sub" is the user, "realm_access.roles" the role
+ * and "city_id" the only city an ADMIN may manage.
  */
 @Component
 public class CurrentUser {
 
-    public static final String HEADER_USER_ID = "X-User-Id";
-    public static final String HEADER_USER_ROLE = "X-User-Role";
-
+    /** Strongest first: Keycloak gives every new account CITIZEN, so staff accounts can hold two roles. */
     public enum Role {
-        CITIZEN,
-        ADMIN
+        ADMIN,
+        EMPLOYEE,
+        CITIZEN
     }
 
-    public record Identity(String userId, Role role) {
+    public record Identity(String userId, Role role, Long cityId) {
         public boolean isAdmin() {
             return role == Role.ADMIN;
         }
@@ -33,74 +34,65 @@ public class CurrentUser {
         public boolean isCitizen() {
             return role == Role.CITIZEN;
         }
+
+        /** The city an ADMIN manages; an account without one manages nothing. */
+        public Long requireCity() {
+            if (cityId == null) {
+                throw new ForbiddenException("Access denied: no city is assigned to this account");
+            }
+            return cityId;
+        }
     }
 
     public Identity requireIdentity() {
-        HttpServletRequest request = currentRequest();
-
-        String userId = request.getHeader(HEADER_USER_ID);
-        String rawRole = request.getHeader(HEADER_USER_ROLE);
-
-        if (userId == null || userId.isBlank()) {
-            throw new UnauthorizedException("Missing required header: " + HEADER_USER_ID);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (!(authentication instanceof JwtAuthenticationToken token)) {
+            throw new UnauthorizedException("A valid access token is required");
         }
-        if (rawRole == null || rawRole.isBlank()) {
-            throw new UnauthorizedException("Missing required header: " + HEADER_USER_ROLE);
-        }
-
-        Role role = parseRole(rawRole);
-        return new Identity(userId.trim(), role);
+        Jwt jwt = token.getToken();
+        return new Identity(jwt.getSubject(), roleOf(jwt), cityOf(jwt));
     }
 
-    public String userId() {
-        return requireIdentity().userId();
-    }
-
-    public Role role() {
-        return requireIdentity().role();
-    }
-
-    public boolean isAdmin() {
-        return requireIdentity().isAdmin();
-    }
-
-    public Identity requireRole(Role expected) {
+    public Identity requireRole(Role... allowed) {
         Identity identity = requireIdentity();
-        if (identity.role() != expected) {
-            throw new ForbiddenException("Access denied: requires role " + expected);
+        if (Stream.of(allowed).noneMatch(role -> role == identity.role())) {
+            throw new ForbiddenException("Access denied: requires role "
+                    + String.join(" or ", Stream.of(allowed).map(Role::name).toList()));
         }
         return identity;
     }
 
-    public Identity requireOwnerOrAdmin(String ownerUserId) {
-        Identity identity = requireIdentity();
-        if (!identity.isAdmin() && !Objects.equals(identity.userId(), ownerUserId)) {
+    /** An ADMIN, and only for something that belongs to their own city. */
+    public Identity requireAdminOf(Long cityId) {
+        Identity identity = requireRole(Role.ADMIN);
+        if (!Objects.equals(identity.requireCity(), cityId)) {
+            throw new ForbiddenException("Access denied: this belongs to another city");
+        }
+        return identity;
+    }
+
+    public Identity requireOwnerOrAdminOf(String ownerUserId, Long cityId) {
+        return requireIdentity().isAdmin() ? requireAdminOf(cityId) : requireOwner(ownerUserId);
+    }
+
+    public Identity requireOwner(String ownerUserId) {
+        Identity identity = requireRole(Role.CITIZEN);
+        if (!Objects.equals(identity.userId(), ownerUserId)) {
             throw new ForbiddenException("Access denied: you are not the owner of this resource");
         }
         return identity;
     }
 
-    public Identity requireOwner(String ownerUserId) {
-        Identity identity = requireIdentity();
-        if (!Objects.equals(identity.userId(), ownerUserId)) {
-            throw new ForbiddenException("Access denied: only the owner can perform this action");
-        }
-        return identity;
+    private static Role roleOf(Jwt jwt) {
+        Map<String, Object> realmAccess = jwt.getClaimAsMap("realm_access");
+        Object granted = realmAccess == null ? null : realmAccess.get("roles");
+        return Stream.of(Role.values())
+                .filter(role -> granted instanceof Collection<?> roles && roles.contains(role.name()))
+                .findFirst()
+                .orElseThrow(() -> new ForbiddenException("Access denied: this account has no GreenCity role"));
     }
 
-    private Role parseRole(String rawRole) {
-        try {
-            return Role.valueOf(rawRole.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            throw new ForbiddenException("Invalid role '" + rawRole.trim() + "'. Allowed values: CITIZEN, ADMIN");
-        }
-    }
-
-    private HttpServletRequest currentRequest() {
-        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
-        if (attributes instanceof ServletRequestAttributes servletAttributes) {
-            return servletAttributes.getRequest();
-        }
-        throw new UnauthorizedException("No active HTTP request context");
+    private static Long cityOf(Jwt jwt) {
+        return jwt.getClaim("city_id") instanceof Number city ? city.longValue() : null;
     }
 }

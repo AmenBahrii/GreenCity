@@ -52,7 +52,7 @@ public class AttachmentService {
     @Transactional(readOnly = true)
     public List<AttachmentResponse> listAttachments(Long complaintId) {
         Complaint complaint = getComplaintOrThrow(complaintId);
-        currentUser.requireOwnerOrAdmin(complaint.getCitizenKeycloakId());
+        currentUser.requireOwnerOrAdminOf(complaint.getCitizenKeycloakId(), complaint.getCity().getId());
 
         return attachmentRepository.findByComplaintIdOrderByUploadedAtAscIdAsc(complaintId).stream()
                 .map(AttachmentResponse::from)

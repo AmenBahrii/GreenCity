@@ -30,7 +30,7 @@ public class CitizenProfileController {
     @Operation(summary = "Get current citizen profile (CITIZEN)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Profile retrieved"),
-            @ApiResponse(responseCode = "401", description = "Missing identity headers"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token"),
             @ApiResponse(responseCode = "403", description = "CITIZEN role required"),
             @ApiResponse(responseCode = "404", description = "Profile not found")
     })
@@ -43,7 +43,7 @@ public class CitizenProfileController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Profile saved"),
             @ApiResponse(responseCode = "400", description = "Validation error"),
-            @ApiResponse(responseCode = "401", description = "Missing identity headers"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token"),
             @ApiResponse(responseCode = "403", description = "CITIZEN role required"),
             @ApiResponse(responseCode = "404", description = "City not found"),
             @ApiResponse(responseCode = "409", description = "Selected city is inactive")

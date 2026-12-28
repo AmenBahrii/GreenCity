@@ -9,6 +9,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static tn.esprit.greencity.citizen.security.TestTokens.admin;
+import static tn.esprit.greencity.citizen.security.TestTokens.adminWithoutCity;
+import static tn.esprit.greencity.citizen.security.TestTokens.citizen;
+import static tn.esprit.greencity.citizen.security.TestTokens.employee;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,7 +37,6 @@ import tn.esprit.greencity.citizen.repository.CitizenProfileRepository;
 import tn.esprit.greencity.citizen.repository.CityRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintStatusHistoryRepository;
-import tn.esprit.greencity.citizen.security.CurrentUser;
 
 @SpringBootTest(properties = "eureka.client.enabled=false")
 @AutoConfigureMockMvc
@@ -77,8 +80,7 @@ class ComplaintControllerTest {
 
     private Long createComplaintFor(String userId, CreateComplaintRequest request) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, userId)
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -99,8 +101,7 @@ class ComplaintControllerTest {
         );
 
         MvcResult result = mockMvc.perform(post("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -116,8 +117,7 @@ class ComplaintControllerTest {
         Long id = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
 
         mockMvc.perform(get("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.city.id").value(tunis.getId()))
                 .andExpect(jsonPath("$.history", hasSize(1)))
@@ -137,8 +137,7 @@ class ComplaintControllerTest {
         citizenProfileRepository.save(profile);
 
         mockMvc.perform(get("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.city.id").value(tunis.getId()))
                 .andExpect(jsonPath("$.priority").value("HIGH"));
@@ -150,8 +149,7 @@ class ComplaintControllerTest {
                 ProblemCategory.OTHER, "Title", "Desc", 36.8, 10.1, null);
 
         mockMvc.perform(post("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-no-profile")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-no-profile"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict());
@@ -160,8 +158,7 @@ class ComplaintControllerTest {
         cityRepository.save(tunis);
 
         mockMvc.perform(post("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict());
@@ -173,8 +170,7 @@ class ComplaintControllerTest {
                 ProblemCategory.WATER_LEAK, "Leak", "Pipe burst", 36.8, 10.1, Priority.CRITICAL);
 
         mockMvc.perform(post("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(valid)))
                 .andExpect(status().isForbidden());
@@ -183,8 +179,7 @@ class ComplaintControllerTest {
                 ProblemCategory.WATER_LEAK, "", " ", 95.0, -190.0, null);
 
         mockMvc.perform(post("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badCoords)))
                 .andExpect(status().isBadRequest())
@@ -195,7 +190,7 @@ class ComplaintControllerTest {
     }
 
     @Test
-    void citizenNeverSeesAnotherCitizensComplaintEvenWithCityFilterAndAdminCanFilterByCity() throws Exception {
+    void citizenSeesOnlyOwnComplaintsAndAdminOnlyThoseOfTheirCity() throws Exception {
         Long idA = createComplaintFor("citizen-a", new CreateComplaintRequest(
                 ProblemCategory.ILLEGAL_DUMPING, "Dump A", "Desc A", 36.8, 10.1, Priority.LOW));
         Long idB = createComplaintFor("citizen-b", new CreateComplaintRequest(
@@ -203,8 +198,7 @@ class ComplaintControllerTest {
 
         // Citizen A without filter sees only A
         mockMvc.perform(get("/api/v1/complaints")
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].id").value(idA));
@@ -212,42 +206,48 @@ class ComplaintControllerTest {
         // Citizen A filtering by Citizen B's city sees nothing (never sees B)
         mockMvc.perform(get("/api/v1/complaints")
                         .param("cityId", sfax.getId().toString())
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)));
 
         // Citizen A trying to read Citizen B's complaint directly gets 403
         mockMvc.perform(get("/api/v1/complaints/{id}", idB)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isForbidden());
 
-        // Admin sees all complaints across cities and can filter by cityId and status
-        mockMvc.perform(get("/api/v1/complaints")
-                        .param("page", "0")
-                        .param("size", "1")
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+        // Admin of Tunis sees Tunis only, even when asking for another city
+        mockMvc.perform(get("/api/v1/complaints").with(admin("admin-1", tunis.getId())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.content", hasSize(1)));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(idA));
 
         mockMvc.perform(get("/api/v1/complaints")
                         .param("cityId", sfax.getId().toString())
+                        .with(admin("admin-1", tunis.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)));
+
+        mockMvc.perform(get("/api/v1/complaints")
                         .param("status", "SUBMITTED")
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                        .with(admin("admin-2", sfax.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].id").value(idB));
 
-        // Admin can read any complaint detail
-        mockMvc.perform(get("/api/v1/complaints/{id}", idB)
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+        mockMvc.perform(get("/api/v1/complaints/{id}", idB).with(admin("admin-2", sfax.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(idB));
+
+        mockMvc.perform(get("/api/v1/complaints/{id}", idB).with(admin("admin-1", tunis.getId())))
+                .andExpect(status().isForbidden());
+
+        // No city assigned, or an employee: nothing at all
+        mockMvc.perform(get("/api/v1/complaints").with(adminWithoutCity("admin-3")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/complaints").with(employee("employee-1")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/complaints/{id}", idB).with(employee("employee-1")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -266,24 +266,21 @@ class ComplaintControllerTest {
 
         // Other citizen forbidden
         mockMvc.perform(put("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-b")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-b"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isForbidden());
 
         // Admin forbidden (owner only)
         mockMvc.perform(put("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN")
+                        .with(admin("admin-1", tunis.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isForbidden());
 
         // Owner succeeds
         mockMvc.perform(put("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isOk())
@@ -302,8 +299,7 @@ class ComplaintControllerTest {
         complaintRepository.save(saved);
 
         mockMvc.perform(put("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN")
+                        .with(citizen("citizen-a"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isConflict());
@@ -316,14 +312,12 @@ class ComplaintControllerTest {
 
         // Other citizen forbidden
         mockMvc.perform(delete("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-b")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-b")))
                 .andExpect(status().isForbidden());
 
         // Admin forbidden (owner only)
         mockMvc.perform(delete("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "admin-1")
-                        .header(CurrentUser.HEADER_USER_ROLE, "ADMIN"))
+                        .with(admin("admin-1", tunis.getId())))
                 .andExpect(status().isForbidden());
 
         // Non-SUBMITTED returns 409
@@ -332,8 +326,7 @@ class ComplaintControllerTest {
         complaintRepository.save(saved);
 
         mockMvc.perform(delete("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isConflict());
 
         // Restore SUBMITTED -> hard delete succeeds and cascades history
@@ -341,8 +334,7 @@ class ComplaintControllerTest {
         complaintRepository.save(saved);
 
         mockMvc.perform(delete("/api/v1/complaints/{id}", id)
-                        .header(CurrentUser.HEADER_USER_ID, "citizen-a")
-                        .header(CurrentUser.HEADER_USER_ROLE, "CITIZEN"))
+                        .with(citizen("citizen-a")))
                 .andExpect(status().isNoContent());
 
         assertThat(complaintRepository.findById(id)).isEmpty();

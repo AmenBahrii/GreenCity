@@ -18,13 +18,10 @@ class OpenApiConfigTest {
     private MockMvc mockMvc;
 
     @Test
-    void openApiExposesTemporaryAuthHeadersAndRealComplaintsEndpoint() throws Exception {
+    void openApiAsksForAKeycloakTokenAndListsRealEndpoints() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.components.securitySchemes['X-User-Id'].in").value("header"))
-                .andExpect(jsonPath("$.components.securitySchemes['X-User-Id'].name").value("X-User-Id"))
-                .andExpect(jsonPath("$.components.securitySchemes['X-User-Role'].in").value("header"))
-                .andExpect(jsonPath("$.components.securitySchemes['X-User-Role'].name").value("X-User-Role"))
+                .andExpect(jsonPath("$.components.securitySchemes.keycloak.scheme").value("bearer"))
                 .andExpect(jsonPath("$.paths['/hello']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/complaints'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/complaints'].post").exists())
@@ -33,7 +30,7 @@ class OpenApiConfigTest {
     }
 
     @Test
-    void complaintsEndpointRequiresAuthHeaders() throws Exception {
+    void complaintsEndpointRequiresAToken() throws Exception {
         mockMvc.perform(get("/api/v1/complaints"))
                 .andExpect(status().isUnauthorized());
     }

@@ -5,9 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import tn.esprit.greencity.citizen.exception.ForbiddenException;
 import tn.esprit.greencity.citizen.exception.UnauthorizedException;
 import tn.esprit.greencity.citizen.security.CurrentUser.Identity;
@@ -19,110 +18,78 @@ class CurrentUserTest {
 
     @AfterEach
     void tearDown() {
-        RequestContextHolder.resetRequestAttributes();
+        SecurityContextHolder.clearContext();
     }
 
-    private void setHeaders(String userId, String role) {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        if (userId != null) {
-            request.addHeader(CurrentUser.HEADER_USER_ID, userId);
-        }
-        if (role != null) {
-            request.addHeader(CurrentUser.HEADER_USER_ROLE, role);
-        }
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    private void signIn(String userId, Long cityId, String... roles) {
+        SecurityContextHolder.getContext()
+                .setAuthentication(new JwtAuthenticationToken(TestTokens.token(userId, cityId, roles)));
     }
 
     @Test
-    void returnsIdentityForValidCitizenHeaders() {
-        setHeaders("user-123", "CITIZEN");
+    void readsUserRoleAndCityFromTheToken() {
+        signIn("admin-1", 7L, "offline_access", "ADMIN");
 
-        Identity identity = currentUser.requireIdentity();
-
-        assertThat(identity.userId()).isEqualTo("user-123");
-        assertThat(identity.role()).isEqualTo(Role.CITIZEN);
-        assertThat(identity.isCitizen()).isTrue();
-        assertThat(identity.isAdmin()).isFalse();
+        assertThat(currentUser.requireIdentity()).isEqualTo(new Identity("admin-1", Role.ADMIN, 7L));
     }
 
     @Test
-    void trimsAndAcceptsCaseInsensitiveAdminRole() {
-        setHeaders("  admin-1  ", "  admin ");
+    void staffRoleWinsOverTheDefaultCitizenRole() {
+        signIn("admin-1", 7L, "CITIZEN", "ADMIN");
+        assertThat(currentUser.requireIdentity().role()).isEqualTo(Role.ADMIN);
 
-        Identity identity = currentUser.requireIdentity();
-
-        assertThat(identity.userId()).isEqualTo("admin-1");
-        assertThat(identity.role()).isEqualTo(Role.ADMIN);
-        assertThat(identity.isAdmin()).isTrue();
+        signIn("employee-1", null, "CITIZEN", "EMPLOYEE");
+        assertThat(currentUser.requireIdentity().role()).isEqualTo(Role.EMPLOYEE);
     }
 
     @Test
-    void throwsUnauthorizedWhenUserIdMissing() {
-        setHeaders(null, "CITIZEN");
+    void rejectsMissingTokenAndUnknownRole() {
+        assertThatThrownBy(currentUser::requireIdentity).isInstanceOf(UnauthorizedException.class);
 
-        assertThatThrownBy(currentUser::requireIdentity)
-                .isInstanceOf(UnauthorizedException.class)
-                .hasMessageContaining(CurrentUser.HEADER_USER_ID);
+        signIn("user-1", null, "offline_access");
+        assertThatThrownBy(currentUser::requireIdentity).isInstanceOf(ForbiddenException.class);
     }
 
     @Test
-    void throwsUnauthorizedWhenUserIdBlank() {
-        setHeaders("   ", "CITIZEN");
+    void requireRoleAcceptsAnyOfTheGivenRoles() {
+        signIn("user-1", null, "CITIZEN");
 
-        assertThatThrownBy(currentUser::requireIdentity)
-                .isInstanceOf(UnauthorizedException.class);
+        assertThat(currentUser.requireRole(Role.CITIZEN, Role.ADMIN).userId()).isEqualTo("user-1");
+        assertThatThrownBy(() -> currentUser.requireRole(Role.ADMIN)).isInstanceOf(ForbiddenException.class);
     }
 
     @Test
-    void throwsUnauthorizedWhenRoleMissing() {
-        setHeaders("user-123", null);
+    void adminIsLimitedToTheirCity() {
+        signIn("admin-1", 1L, "ADMIN");
+        assertThat(currentUser.requireAdminOf(1L).userId()).isEqualTo("admin-1");
+        assertThatThrownBy(() -> currentUser.requireAdminOf(2L)).isInstanceOf(ForbiddenException.class);
 
-        assertThatThrownBy(currentUser::requireIdentity)
-                .isInstanceOf(UnauthorizedException.class)
-                .hasMessageContaining(CurrentUser.HEADER_USER_ROLE);
+        signIn("admin-2", null, "ADMIN");
+        assertThatThrownBy(() -> currentUser.requireAdminOf(1L)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> currentUser.requireAdminOf(null)).isInstanceOf(ForbiddenException.class);
+
+        signIn("citizen-1", 1L, "CITIZEN");
+        assertThatThrownBy(() -> currentUser.requireAdminOf(1L)).isInstanceOf(ForbiddenException.class);
     }
 
     @Test
-    void throwsForbiddenWhenRoleInvalid() {
-        setHeaders("user-123", "EMPLOYEE");
+    void ownerOrAdminOfTheCity() {
+        signIn("owner-1", null, "CITIZEN");
+        assertThat(currentUser.requireOwnerOrAdminOf("owner-1", 1L).userId()).isEqualTo("owner-1");
 
-        assertThatThrownBy(currentUser::requireIdentity)
-                .isInstanceOf(ForbiddenException.class)
-                .hasMessageContaining("EMPLOYEE");
-    }
+        signIn("admin-1", 1L, "ADMIN");
+        assertThat(currentUser.requireOwnerOrAdminOf("owner-1", 1L).isAdmin()).isTrue();
+        assertThatThrownBy(() -> currentUser.requireOwnerOrAdminOf("owner-1", 2L))
+                .isInstanceOf(ForbiddenException.class);
 
-    @Test
-    void requireRoleRejectsMismatchWithForbidden() {
-        setHeaders("user-123", "CITIZEN");
-
-        assertThatThrownBy(() -> currentUser.requireRole(Role.ADMIN))
+        signIn("other-2", null, "CITIZEN");
+        assertThatThrownBy(() -> currentUser.requireOwnerOrAdminOf("owner-1", 1L))
                 .isInstanceOf(ForbiddenException.class);
     }
 
     @Test
-    void requireOwnerOrAdminAllowsOwnerAndAdminAndRejectsOtherCitizen() {
-        setHeaders("owner-1", "CITIZEN");
-        assertThat(currentUser.requireOwnerOrAdmin("owner-1").userId()).isEqualTo("owner-1");
-
-        setHeaders("admin-1", "ADMIN");
-        assertThat(currentUser.requireOwnerOrAdmin("owner-1").isAdmin()).isTrue();
-
-        setHeaders("other-2", "CITIZEN");
-        assertThatThrownBy(() -> currentUser.requireOwnerOrAdmin("owner-1"))
-                .isInstanceOf(ForbiddenException.class);
-    }
-
-    @Test
-    void requireOwnerRejectsAdminWhoIsNotOwner() {
-        setHeaders("admin-1", "ADMIN");
-
-        assertThatThrownBy(() -> currentUser.requireOwner("owner-1"))
-                .isInstanceOf(ForbiddenException.class);
-    }
-
-    @Test
-    void throwsUnauthorizedWhenNoRequestContext() {
-        assertThatThrownBy(currentUser::requireIdentity)
-                .isInstanceOf(UnauthorizedException.class);
+    void onlyTheOwnerPassesRequireOwner() {
+        signIn("admin-1", 1L, "ADMIN");
+        assertThatThrownBy(() -> currentUser.requireOwner("owner-1")).isInstanceOf(ForbiddenException.class);
     }
 }

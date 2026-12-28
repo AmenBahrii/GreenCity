@@ -76,13 +76,17 @@ public class ComplaintService {
 
     @Transactional(readOnly = true)
     public Page<ComplaintResponse> findAll(Long cityId, ComplaintStatus status, Pageable pageable) {
-        Identity identity = currentUser.requireIdentity();
+        Identity identity = currentUser.requireRole(Role.CITIZEN, Role.ADMIN);
+        Long adminCityId = identity.isAdmin() ? identity.requireCity() : null;
 
         Specification<Complaint> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
             if (identity.isCitizen()) {
                 predicates.add(cb.equal(root.get("citizenKeycloakId"), identity.userId()));
+            }
+            if (adminCityId != null) {
+                predicates.add(cb.equal(root.get("city").get("id"), adminCityId));
             }
             if (cityId != null) {
                 predicates.add(cb.equal(root.get("city").get("id"), cityId));
@@ -100,7 +104,7 @@ public class ComplaintService {
     @Transactional(readOnly = true)
     public ComplaintDetailResponse findById(Long id) {
         Complaint complaint = getComplaintOrThrow(id);
-        currentUser.requireOwnerOrAdmin(complaint.getCitizenKeycloakId());
+        currentUser.requireOwnerOrAdminOf(complaint.getCitizenKeycloakId(), complaint.getCity().getId());
         return ComplaintDetailResponse.from(complaint);
     }
 
@@ -143,6 +147,7 @@ public class ComplaintService {
     public ComplaintDetailResponse validate(Long id, ValidateComplaintRequest request) {
         String adminId = currentUser.requireRole(Role.ADMIN).userId();
         Complaint complaint = getComplaintOrThrow(id);
+        currentUser.requireAdminOf(complaint.getCity().getId());
         ensureReviewable(complaint);
 
         ComplaintStatus oldStatus = complaint.getStatus();
@@ -168,6 +173,7 @@ public class ComplaintService {
     public ComplaintDetailResponse reject(Long id, RejectComplaintRequest request) {
         String adminId = currentUser.requireRole(Role.ADMIN).userId();
         Complaint complaint = getComplaintOrThrow(id);
+        currentUser.requireAdminOf(complaint.getCity().getId());
         ensureReviewable(complaint);
 
         ComplaintStatus oldStatus = complaint.getStatus();
