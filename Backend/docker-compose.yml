@@ -5,6 +5,8 @@ services:
       POSTGRES_DB: greencity_citizen_db
       POSTGRES_USER: greencity
       POSTGRES_PASSWORD: greencity
+    volumes:
+      - postgres-ms1-data:/var/lib/postgresql/data
     ports: ["5433:5432"]
     networks: [greencity-net]
 
@@ -143,3 +145,4 @@ networks:
 
 volumes:
   rabbitmq-data:
+  postgres-ms1-data:

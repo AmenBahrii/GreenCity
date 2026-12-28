@@ -15,13 +15,4 @@ public class HelloController {
                 "message", "Hello World from MS1 — Citizen & Complaint Management!"
         );
     }
-
-    @GetMapping("/api/v1/complaints")
-    public Map<String, Object> getComplaints() {
-        return Map.of(
-                "service", "ms1-citizen-complaint",
-                "status", "UP",
-                "complaints", java.util.List.of()
-        );
-    }
 }
