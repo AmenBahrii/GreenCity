@@ -113,7 +113,7 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | `PUT` | `/api/v1/complaints/{id}/reject` | Admin rejects complaint with reason | `200 OK`, `400`, `403 Forbidden`, `404`, `409 Conflict` |
 | `POST` | `/api/v1/complaints/{id}/attachments` | Attach complaint photo/file metadata | `201 Created`, `400`, `404 Not Found` |
 | `GET`/`POST` | `/api/v1/cities` | List or register municipality | `200 OK`, `201 Created`, `403`, `409` |
-| `GET`/`POST` | `/api/v1/citizens` | Manage citizen profile (`keycloakUserId`) | `200 OK`, `201 Created`, `400`, `409` |
+
 
 ### 6.2 MS2 — Human Resources Management (`:8082`, `/api/v1`)
 **Enums:** `EmploymentStatus` (`ACTIVE, ON_LEAVE, SUSPENDED, TERMINATED`), `AttendanceStatus` (`PRESENT, LATE, ABSENT, ON_LEAVE`), `LeaveStatus` (`PENDING, APPROVED, REJECTED, CANCELLED`)
