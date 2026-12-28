@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import py_eureka_client.eureka_client as eureka_client
 from fastapi import FastAPI
 from app.models import CandidateScoreDTO, RecommendationRequestDTO, RecommendationResponseDTO
+from app.security import Admin, require_own_city
 
 
 @asynccontextmanager
@@ -43,7 +44,8 @@ def health():
 
 
 @app.post("/api/v1/recommendations/employees", response_model=RecommendationResponseDTO)
-def recommend_employees(payload: RecommendationRequestDTO):
+def recommend_employees(payload: RecommendationRequestDTO, admin: Admin):
+    require_own_city(admin, payload.city_id)
     # Validation 1 placeholder response matching planned API contract
     return RecommendationResponseDTO(
         complaintId=payload.complaint_id,
