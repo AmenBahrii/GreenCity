@@ -4,6 +4,13 @@
 - **Stack:** Python 3.13 / FastAPI + MongoDB 7 (`greencity_ai_db`)
 - **Port:** `8085`
 
+## What it does
+Ranks the three best employees for a complaint, with a reason for each. The administrator always decides.
+- **Score:** specialty 40%, availability 20%, workload 20%, deadline 10%, overtime 10% (`app/scoring.py`).
+- **Calls MS2** for employees. If MS2 is down it answers `503`: it never invents employees.
+- **Calls MS3** for workloads. If MS3 is down it still ranks, with a warning.
+- **Receives:** `TaskAssigned`, `TaskCompleted`, to store how each recommendation turned out.
+
 ## Run Locally
 ```bash
 pip install -r requirements.txt

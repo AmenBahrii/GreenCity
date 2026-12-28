@@ -63,4 +63,10 @@ def require_own_city(user: User, city_id: int) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Access denied: this belongs to another city")
 
 
+def raw_token(credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]) -> str:
+    """Passed on to MS2 and MS3, which check it again. Use it only next to Admin, which validates it."""
+    return credentials.credentials if credentials else ""
+
+
 Admin = Annotated[User, Depends(require_admin)]
+Token = Annotated[str, Depends(raw_token)]
