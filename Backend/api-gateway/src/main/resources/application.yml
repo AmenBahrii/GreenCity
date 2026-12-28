@@ -10,6 +10,9 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/greencity}
           jwk-set-uri: ${KEYCLOAK_JWK_URI:http://localhost:8180/realms/greencity/protocol/openid-connect/certs}
   cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
     gateway:
       routes:
         - id: ms1-citizen-complaint
@@ -64,6 +67,8 @@ spring:
             - StripPrefix=1
 eureka:
   client:
+    # Seconds instead of 30, so a restarted service is found again quickly
+    registry-fetch-interval-seconds: 5
     enabled: ${EUREKA_ENABLED:true}
     service-url:
       defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}

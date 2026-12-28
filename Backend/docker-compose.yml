@@ -30,6 +30,7 @@ x-java-health: &java-health
 
 x-service-env: &service-env
   SPRING_PROFILES_ACTIVE: docker
+  TZ: Africa/Tunis
   JAVA_TOOL_OPTIONS: -Xmx256m
   DB_USER: ${DB_USER}
   DB_PASSWORD: ${DB_PASSWORD}
@@ -189,6 +190,7 @@ services:
     build: ./microservices/ms1-citizen-complaint
     environment:
       <<: *service-env
+    volumes: ["ms1-uploads:/app/uploads"]
     ports: ["${MS1_PORT:-8081}:8081"]
     depends_on:
       postgres-ms1: { condition: service_healthy }
@@ -219,6 +221,7 @@ services:
     build: ./microservices/ms3-field-operations
     environment:
       <<: *service-env
+    volumes: ["ms3-uploads:/app/uploads"]
     ports: ["${MS3_PORT:-8083}:8083"]
     depends_on:
       postgres-ms3: { condition: service_healthy }
@@ -249,6 +252,7 @@ services:
     build: ./microservices/ms5-ai-recommendation
     mem_limit: 256m
     environment:
+      TZ: Africa/Tunis
       MONGO_URI: mongodb://mongodb-ms5:27017/greencity_ai_db
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       INSTANCE_HOST: ms5-ai-recommendation
@@ -282,8 +286,10 @@ networks:
 
 volumes:
   postgres-ms1-data:
+  ms1-uploads:
   postgres-ms2-data:
   postgres-ms3-data:
+  ms3-uploads:
   mysql-ms4-data:
   mongodb-ms5-data:
   rabbitmq-data:

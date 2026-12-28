@@ -36,3 +36,6 @@ venv/
 *.db
 *.sqlite3
 *.log
+
+# Files uploaded during local runs
+uploads/

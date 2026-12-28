@@ -3,9 +3,15 @@
 eureka:
   client:
     enabled: true
+    # Seconds instead of 30, so a restarted service is found again quickly
+    registry-fetch-interval-seconds: 5
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
 spring:
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
   security:
     oauth2:
       resourceserver:
