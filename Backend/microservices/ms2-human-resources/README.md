@@ -2,10 +2,10 @@
 
 - **Owner:** [Member 2 Name]
 - **Port:** `8082`
-- **Production Database:** PostgreSQL 16 (greencity_hr_db) (`H2` in-memory used for standalone local/test validation)
+- **Production Database:** PostgreSQL 16 (greencity_hr_db) (`H2` in-memory for automated tests only)
 - **Base API Prefix:** `/api/v1/employees`
 
-## Run Standalone
+## Run Locally (start the Docker databases first)
 ```bash
 mvn spring-boot:run
 ```
