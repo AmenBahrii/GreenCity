@@ -1,22 +1,33 @@
-import { Component } from '@angular/core';
-import { RouterOutlet, RouterLink } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { areas } from './app.routes';
+import { AuthService } from './core/auth/auth.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
-    <header style="background:#0f766e;color:#fff;padding:14px 24px;display:flex;gap:20px;align-items:center;">
-      <strong>GreenCity Portal</strong>
-      <nav style="display:flex;gap:14px;font-size:14px;">
-        <a routerLink="/complaints" style="color:#ccfbf1;">Complaints (MS1)</a>
-        <a routerLink="/hr" style="color:#ccfbf1;">HR (MS2)</a>
-        <a routerLink="/operations" style="color:#ccfbf1;">Field Ops (MS3)</a>
-        <a routerLink="/resources" style="color:#ccfbf1;">Resources (MS4)</a>
-        <a routerLink="/recommendations" style="color:#ccfbf1;">AI Dispatch (MS5)</a>
+    <header class="topbar">
+      <a class="brand" routerLink="/">GreenCity</a>
+      <nav aria-label="Main">
+        @for (area of menu; track area.path) {
+          <a [routerLink]="'/' + area.path" routerLinkActive="active">{{ area.label }}</a>
+        }
       </nav>
+      <div class="account">
+        @if (auth.loggedIn) {
+          <span>{{ auth.name }}</span>
+          <button type="button" (click)="auth.logout()">Log out</button>
+        } @else if (auth.available) {
+          <button type="button" (click)="auth.login()">Log in</button>
+        }
+      </div>
     </header>
-    <main style="padding:24px;"><router-outlet /></main>
+    <main><router-outlet /></main>
   `,
 })
-export class AppComponent {}
+export class AppComponent {
+  readonly auth = inject(AuthService);
+  readonly menu = areas.filter((area) => this.auth.hasAnyRole(area.roles));
+}

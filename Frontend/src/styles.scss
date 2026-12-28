@@ -2,5 +2,126 @@
   --gc-primary: #0f766e;
   --gc-bg: #f8fafc;
   --gc-ink: #0f172a;
+  --gc-line: #cbd5e1;
 }
-body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--gc-bg); color: var(--gc-ink); }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  background: var(--gc-bg);
+  color: var(--gc-ink);
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+button,
+select {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--gc-primary);
+  border-radius: 6px;
+  font: inherit;
+}
+
+button {
+  background: var(--gc-primary);
+  color: #fff;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(0.9);
+  }
+
+  &.secondary {
+    background: #fff;
+    color: var(--gc-primary);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 420px;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--gc-line);
+  border-radius: 8px;
+  background: #fff;
+
+  select {
+    width: 100%;
+    border-color: var(--gc-line);
+    background: #fff;
+  }
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 24px;
+  background: var(--gc-primary);
+  color: #fff;
+
+  a {
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .brand {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+
+    a {
+      padding: 4px 0;
+      border-bottom: 2px solid transparent;
+
+      &:hover,
+      &.active {
+        border-color: #fff;
+      }
+    }
+  }
+
+  .account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+
+    button {
+      border-color: #fff;
+    }
+  }
+}
