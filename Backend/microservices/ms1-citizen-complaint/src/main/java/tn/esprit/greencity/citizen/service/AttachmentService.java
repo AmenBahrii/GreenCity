@@ -1,52 +1,62 @@
 package tn.esprit.greencity.citizen.service;
 
-import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tn.esprit.greencity.citizen.dto.AttachmentRequest;
+import org.springframework.web.multipart.MultipartFile;
 import tn.esprit.greencity.citizen.dto.AttachmentResponse;
 import tn.esprit.greencity.citizen.entity.Complaint;
 import tn.esprit.greencity.citizen.entity.ComplaintStatus;
 import tn.esprit.greencity.citizen.entity.ReportAttachment;
-import tn.esprit.greencity.citizen.exception.BadRequestException;
 import tn.esprit.greencity.citizen.exception.ConflictException;
 import tn.esprit.greencity.citizen.exception.ResourceNotFoundException;
 import tn.esprit.greencity.citizen.repository.ComplaintRepository;
 import tn.esprit.greencity.citizen.repository.ReportAttachmentRepository;
 import tn.esprit.greencity.citizen.security.CurrentUser;
+import tn.esprit.greencity.citizen.storage.FileStorage;
 
 @Service
 public class AttachmentService {
 
     private final ComplaintRepository complaintRepository;
     private final ReportAttachmentRepository attachmentRepository;
+    private final FileStorage fileStorage;
     private final CurrentUser currentUser;
 
     public AttachmentService(
             ComplaintRepository complaintRepository,
             ReportAttachmentRepository attachmentRepository,
+            FileStorage fileStorage,
             CurrentUser currentUser) {
         this.complaintRepository = complaintRepository;
         this.attachmentRepository = attachmentRepository;
+        this.fileStorage = fileStorage;
         this.currentUser = currentUser;
     }
 
     @Transactional
-    public AttachmentResponse addAttachment(Long complaintId, AttachmentRequest request) {
+    public AttachmentResponse addAttachment(Long complaintId, MultipartFile file) {
         Complaint complaint = getComplaintOrThrow(complaintId);
         currentUser.requireOwner(complaint.getCitizenKeycloakId());
         ensureSubmitted(complaint);
-        validateUri(request.fileUrl());
 
+        FileStorage.StoredFile stored = fileStorage.store(file);
         ReportAttachment attachment = new ReportAttachment(
-                complaint,
-                request.fileUrl(),
-                request.fileType(),
-                LocalDateTime.now()
-        );
+                complaint, fileUrl(complaintId, stored.name()), stored.contentType(), LocalDateTime.now());
         return AttachmentResponse.from(attachmentRepository.save(attachment));
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadFile(Long complaintId, String name) {
+        Complaint complaint = getComplaintOrThrow(complaintId);
+        currentUser.requireOwnerOrAdminOf(complaint.getCitizenKeycloakId(), complaint.getCity().getId());
+        String url = fileUrl(complaintId, name);
+        if (complaint.getAttachments().stream().noneMatch(attachment -> attachment.getFileUrl().equals(url))) {
+            throw new ResourceNotFoundException("File not found: " + name);
+        }
+        return fileStorage.load(name);
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +80,8 @@ public class AttachmentService {
                         "Attachment not found with id " + attachmentId + " for complaint " + complaintId));
 
         attachmentRepository.delete(attachment);
+        attachmentRepository.flush();
+        fileStorage.delete(attachment.fileName());
     }
 
     private Complaint getComplaintOrThrow(Long complaintId) {
@@ -85,17 +97,7 @@ public class AttachmentService {
         }
     }
 
-    private void validateUri(String fileUrl) {
-        try {
-            URI uri = URI.create(fileUrl);
-            if (uri.getScheme() == null || uri.getHost() == null || uri.getHost().isBlank()) {
-                throw new BadRequestException("File URL must be a valid http(s) URL");
-            }
-            if (uri.getPort() > 65535) {
-                throw new BadRequestException("File URL has an invalid port");
-            }
-        } catch (IllegalArgumentException ex) {
-            throw new BadRequestException("File URL must be a valid http(s) URL");
-        }
+    private static String fileUrl(Long complaintId, String name) {
+        return "/api/v1/complaints/" + complaintId + "/attachments/files/" + name;
     }
 }

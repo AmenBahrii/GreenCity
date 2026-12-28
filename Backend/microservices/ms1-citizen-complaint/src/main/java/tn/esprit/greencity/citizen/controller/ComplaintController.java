@@ -27,8 +27,10 @@ import tn.esprit.greencity.citizen.dto.CreateComplaintRequest;
 import tn.esprit.greencity.citizen.dto.RejectComplaintRequest;
 import tn.esprit.greencity.citizen.dto.UpdateComplaintRequest;
 import tn.esprit.greencity.citizen.dto.ValidateComplaintRequest;
+import tn.esprit.greencity.citizen.dto.ValidatedComplaintResponse;
 import tn.esprit.greencity.citizen.entity.ComplaintStatus;
 import tn.esprit.greencity.citizen.service.ComplaintService;
+import tn.esprit.greencity.citizen.service.ValidationService;
 
 @RestController
 @RequestMapping("/api/v1/complaints")
@@ -36,9 +38,11 @@ import tn.esprit.greencity.citizen.service.ComplaintService;
 public class ComplaintController {
 
     private final ComplaintService complaintService;
+    private final ValidationService validationService;
 
-    public ComplaintController(ComplaintService complaintService) {
+    public ComplaintController(ComplaintService complaintService, ValidationService validationService) {
         this.complaintService = complaintService;
+        this.validationService = validationService;
     }
 
     @PostMapping
@@ -125,7 +129,7 @@ public class ComplaintController {
     @PutMapping("/{id}/validate")
     @Operation(
             summary = "Validate a complaint (ADMIN of the city)",
-            description = "Allowed only from SUBMITTED or UNDER_REVIEW. Optionally overrides priority, sets validatedBy/validatedAt, and records a history row.")
+            description = "Allowed only from SUBMITTED or UNDER_REVIEW. Optionally overrides priority, sets validatedBy/validatedAt, and records a history row. Announces ComplaintValidated and returns the employees MS5 recommends; if MS5 is down, recommendationFallback is true.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Complaint validated"),
             @ApiResponse(responseCode = "400", description = "Invalid priority value"),
@@ -134,10 +138,10 @@ public class ComplaintController {
             @ApiResponse(responseCode = "404", description = "Complaint not found"),
             @ApiResponse(responseCode = "409", description = "Complaint status is not SUBMITTED or UNDER_REVIEW")
     })
-    public ResponseEntity<ComplaintDetailResponse> validate(
+    public ResponseEntity<ValidatedComplaintResponse> validate(
             @PathVariable Long id,
             @Valid @RequestBody(required = false) ValidateComplaintRequest request) {
-        return ResponseEntity.ok(complaintService.validate(id, request));
+        return ResponseEntity.ok(validationService.validate(id, request));
     }
 
     @PutMapping("/{id}/reject")

@@ -42,6 +42,11 @@ public class ReportAttachment {
         this.uploadedAt = uploadedAt;
     }
 
+    /** Name of the stored file: the last part of its link. */
+    public String fileName() {
+        return fileUrl.substring(fileUrl.lastIndexOf('/') + 1);
+    }
+
     public Long getId() {
         return id;
     }

@@ -4,6 +4,7 @@ import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -20,27 +21,36 @@ import tn.esprit.greencity.citizen.entity.City;
 import tn.esprit.greencity.citizen.entity.Complaint;
 import tn.esprit.greencity.citizen.entity.ComplaintStatus;
 import tn.esprit.greencity.citizen.entity.Priority;
+import tn.esprit.greencity.citizen.entity.ReportAttachment;
 import tn.esprit.greencity.citizen.exception.ConflictException;
 import tn.esprit.greencity.citizen.exception.ResourceNotFoundException;
+import tn.esprit.greencity.citizen.messaging.Outbox;
 import tn.esprit.greencity.citizen.repository.CitizenProfileRepository;
 import tn.esprit.greencity.citizen.repository.ComplaintRepository;
 import tn.esprit.greencity.citizen.security.CurrentUser;
 import tn.esprit.greencity.citizen.security.CurrentUser.Identity;
 import tn.esprit.greencity.citizen.security.CurrentUser.Role;
+import tn.esprit.greencity.citizen.storage.FileStorage;
 
 @Service
 public class ComplaintService {
 
     private final ComplaintRepository complaintRepository;
     private final CitizenProfileRepository citizenProfileRepository;
+    private final Outbox outbox;
+    private final FileStorage fileStorage;
     private final CurrentUser currentUser;
 
     public ComplaintService(
             ComplaintRepository complaintRepository,
             CitizenProfileRepository citizenProfileRepository,
+            Outbox outbox,
+            FileStorage fileStorage,
             CurrentUser currentUser) {
         this.complaintRepository = complaintRepository;
         this.citizenProfileRepository = citizenProfileRepository;
+        this.outbox = outbox;
+        this.fileStorage = fileStorage;
         this.currentUser = currentUser;
     }
 
@@ -140,7 +150,10 @@ public class ComplaintService {
                     "Complaint can only be deleted while status is SUBMITTED (current: " + complaint.getStatus() + ")");
         }
 
+        List<String> files = complaint.getAttachments().stream().map(ReportAttachment::fileName).toList();
         complaintRepository.delete(complaint);
+        complaintRepository.flush();
+        files.forEach(fileStorage::delete);
     }
 
     @Transactional
@@ -163,8 +176,16 @@ public class ComplaintService {
 
         Complaint saved = complaintRepository.save(complaint);
 
-        // TODO (Phase 3): Publish ComplaintValidated event to RabbitMQ (greencity.events)
-        // TODO (Phase 3): Call MS5 recommendation endpoint via OpenFeign + Resilience4j fallback
+        outbox.add("complaint.validated", "ComplaintValidated", Map.of(
+                "complaintId", saved.getId(),
+                "cityId", saved.getCity().getId(),
+                "title", saved.getTitle(),
+                "description", saved.getDescription(),
+                "category", saved.getCategory(),
+                "priority", saved.getPriority(),
+                "latitude", saved.getLatitude(),
+                "longitude", saved.getLongitude(),
+                "validatedBy", adminId));
 
         return ComplaintDetailResponse.from(saved);
     }
@@ -182,6 +203,18 @@ public class ComplaintService {
         complaint.addStatusHistory(oldStatus, ComplaintStatus.REJECTED, adminId, request.reason().trim(), now);
 
         return ComplaintDetailResponse.from(complaintRepository.save(complaint));
+    }
+
+    /** Follows the task in MS3. Events may arrive late, so the status never goes backwards. */
+    @Transactional
+    public void advance(Long id, ComplaintStatus newStatus, String changedBy, String comment) {
+        Complaint complaint = getComplaintOrThrow(id);
+        ComplaintStatus oldStatus = complaint.getStatus();
+        if (oldStatus == ComplaintStatus.REJECTED || oldStatus.compareTo(newStatus) >= 0) {
+            return;
+        }
+        complaint.setStatus(newStatus);
+        complaint.addStatusHistory(oldStatus, newStatus, changedBy, comment, LocalDateTime.now());
     }
 
     private void ensureReviewable(Complaint complaint) {
