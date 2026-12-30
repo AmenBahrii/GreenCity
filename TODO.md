@@ -33,7 +33,7 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
   - `MS3` Field Operations → **PostgreSQL 16**
   - `MS4` Municipal Resources → **MySQL 8**
   - `MS5` Shared AI Recommendation → **MongoDB 7**
-  - *(Plus `H2` local/test profile for standalone boot & unit tests)*
+  - *(Plus `H2` for the automated tests)*
 - [x] Include all required E4 components: **Frontend (Angular)**, **API Gateway**, **Eureka Server**, **Spring Cloud Config Server**, **Keycloak**, **MS1–MS5**, **5 isolated DBs**, **RabbitMQ**, **Docker Compose**
 - [x] Fix spec inconsistencies:
   - Added missing `cityId` (MS1) and `taskOutcome` (MS3) to external-reference table; removed non-existent `MS1.employeeId`
@@ -44,9 +44,9 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 ---
 
 ## Phase 3 — Diagrams (`Documentation/Diagrams/`) (E1, E2, E3, E4, I1, I2)
-- [x] **Overall Technical Architecture Diagram** (`global-architecture.svg` / `.png` + editable `.drawio` / HTML source) showing Frontend, API Gateway, Keycloak, Eureka, Config Server, MS1–MS5, 5 DBs, RabbitMQ, Docker Compose network, ports, and protocol legend
-- [x] **Use Case Diagram** (`use-case-diagram.png`) covering Citizen, Administrator, Municipal Employee, and AI Recommendation interactions
-- [x] **Per-Domain Class / Bounded-Context Diagram** (`bounded-context-class-diagram.png`) with colored microservice frames, local associations, enum definitions, DBs, and dashed cross-service ID/event links (zero cross-service `@ManyToOne`)
+- [x] **Overall Technical Architecture Diagram** (`global-architecture.svg` / `.png`) showing Frontend, API Gateway, Keycloak, Eureka, Config Server, MS1–MS5, 5 DBs, RabbitMQ, Docker Compose network, ports, and protocol legend
+- [x] **Use Case Diagram** (`use-case-diagram.png`) covering Citizen, Employee and Administrator across the five services
+- [x] **Per-Domain Class / Bounded-Context Diagram** (`greencity-class-diagram.png`) with colored microservice frames, local associations, enum definitions, DBs, and dashed cross-service ID/event links (zero cross-service `@ManyToOne`)
 - [x] **End-to-End Sequence Diagram** (`sequence-workflow.png`) showing both **Synchronous (OpenFeign)** and **Asynchronous (RabbitMQ)** paths + **Failure / Fallback path**
 - [ ] Review all diagrams as a team (and optionally fine-tune layout in draw.io if desired) before exporting final slides
 
@@ -54,8 +54,8 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 
 ## Phase 4 — Individual Microservice Contracts & Failure Scenarios (I1, I2)
 - [x] Define complete **REST API endpoint tables** (URIs, HTTP methods, DTO summary, HTTP status codes `200/201/204/400/401/403/404/409/503`) for **MS1, MS2, MS3, MS4, and MS5**
-- [x] Define complete **RabbitMQ Event Catalog** (`ComplaintValidated`, `TaskAssigned`, `TaskStarted`, `TaskCompleted`, `ResourceReserved`, DLX/DLQ, idempotency key)
-- [x] Define **Service Unavailability / Fallback Behavior** for every cross-service dependency (Resilience4j fallbacks for MS1→MS5, MS3→MS4, MS5→MS2/MS3)
+- [x] Define complete **RabbitMQ Event Catalog** (`ComplaintValidated`, `TaskAssigned`, `TaskStarted`, `TaskCompleted`, `TaskCancelled`, `ResourceReserved`, DLX/DLQ, idempotency key)
+- [x] Define **Service Unavailability / Fallback Behavior** for every cross-service dependency (MS1→MS5, MS3→MS2, MS3→MS4, MS4→MS3, MS5→MS2/MS3)
 - [ ] **Individual Mastery Check:** Each student must memorize and be ready to explain in ≤1 minute:
   - Their service's entities, enums, DB choice + justification
   - Their main REST endpoints + status codes
@@ -66,23 +66,24 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 ## Phase 5 — Technical Document (`Documentation/Technical-Document/`) (E5, Deliverables PDF)
 - [x] Draft comprehensive **LaTeX technical document** (`GreenCity_Technical_Document.tex`) + Markdown version (`GreenCity_Technical_Document.md`) containing all required sections (Topic, Actors, Features, Microservices Breakdown, DB choices, UML/Data Models, API Contracts, Sync/Async & Fallbacks, Security/Keycloak, Tech Stack, Git/PM, Schedule, Risks)
 - [ ] Fill in real **Member names**, **GitHub repo URL**, **GitHub Projects screenshot**, and **Provisional Schedule dates**
-- [ ] Compile `GreenCity_Technical_Document.tex` (e.g., on Overleaf) to PDF **or** generate `GreenCity_Technical_Document.pdf` / `.docx` and place the final compiled file inside `Documentation/Technical-Document/`
+- [x] Generate `GreenCity_Technical_Document.pdf` from the Markdown version
+- [ ] After filling in the names, make both PDFs again: `python Documentation/build_pdf.py`
 
 ---
 
-## Phase 6 — Compiling & Runnable Skeletons (`Backend/` & `Frontend/`) (E4, E5, I3)
+## Phase 6 — Runnable Services (`Backend/` & `Frontend/`) (E4, E5, I3)
 - [x] `Backend/eureka-server/` — Spring Cloud Netflix Eureka Server (`:8761`)
 - [x] `Backend/config-server/` (configuration in `src/main/resources/configurations/`) — Spring Cloud Config Server (`:8888`)
 - [x] `Backend/api-gateway/` — Spring Cloud Gateway (`:8080`) with routes for MS1–MS5
-- [x] `Backend/microservices/ms1-citizen-complaint/` (`:8081`) — Spring Boot skeleton + `/hello` + Swagger + packages + tests
-- [x] `Backend/microservices/ms2-human-resources/` (`:8082`) — Spring Boot skeleton + `/hello` + Swagger + packages + tests
-- [x] `Backend/microservices/ms3-field-operations/` (`:8083`) — Spring Boot skeleton + `/hello` + Swagger + packages + tests
-- [x] `Backend/microservices/ms4-municipal-resources/` (`:8084`) — Spring Boot skeleton + `/hello` + Swagger + packages + tests
-- [x] `Backend/microservices/ms5-ai-recommendation/` (`:8085`) — Python/FastAPI skeleton + `/hello` + `/docs` + Pydantic stubs
+- [x] `Backend/microservices/ms1-citizen-complaint/` (`:8081`) — Spring Boot service, Swagger, tests
+- [x] `Backend/microservices/ms2-human-resources/` (`:8082`) — Spring Boot service, Swagger, tests
+- [x] `Backend/microservices/ms3-field-operations/` (`:8083`) — Spring Boot service, Swagger, tests
+- [x] `Backend/microservices/ms4-municipal-resources/` (`:8084`) — Spring Boot service, Swagger, tests
+- [x] `Backend/microservices/ms5-ai-recommendation/` (`:8085`) — FastAPI service, `/docs`, tests
 - [x] `Backend/docker-compose.yml` — Full stack definition (Postgres x3, MySQL, MongoDB, RabbitMQ, Keycloak, Config, Eureka, Gateway, MS1–MS5, Frontend)
 - [x] `Documentation/keycloak/greencity-realm.json` & `Documentation/GreenCity.postman_collection.json` — Realm roles (`CITIZEN`, `ADMIN`, `EMPLOYEE`) + smoke test collection
-- [x] `Frontend/` — Angular 19/20 project skeleton (`package.json`, `Dockerfile`, `nginx.conf`, Keycloak login, role guards and menus, feature shells for Complaints, HR, Operations, Resources, AI Recommendations)
-- [x] Verified `mvn test` passing across `MS1`–`MS4` (context + MockMvc `/hello`), plus MS5 Python syntax (`py_compile`)
+- [x] `Frontend/` — Angular 19 application (`package.json`, `Dockerfile`, `nginx.conf`, Keycloak login, role guards and menus, screens for every feature)
+- [x] Verified `mvn test` passing across `MS1`–`MS4` and the gateway, `pytest` for MS5
 - [ ] Run and verify locally before defense that **each member's microservice compiles and starts cleanly** on their laptop for the live Git/IDE demo
 
 ### Main flow (built and tested)
@@ -90,7 +91,9 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 - [x] RabbitMQ events with outbox, dead letter queues and repeat-safe consumers
 - [x] Tested with MS2, MS3, MS4, MS5 and RabbitMQ unavailable one at a time
 - [x] Rest of the class diagram: attendance, leave, stock, bins, maintenance, indicators, operation records, with screens
-- [ ] Update the `.tex`/`.pdf` technical document, class and use case diagrams, and slides to the finished code
+- [x] Diagrams, technical document (`.md`, `.tex`, `.pdf`) and slides updated to the finished code
+- [ ] Merge `feat/full-flow` into `main`
+- [ ] Clean the test data before the demo: `docker compose -f Backend/docker-compose.yml --profile full down -v`, then start again (deletes **all** local data, sample data comes back)
 
 ---
 

@@ -1,6 +1,6 @@
 # GreenCity — Smart Municipal Environmental Operations Platform
 
-**AWD Module — Validation 1 (Architecture & Microservices Modeling)**
+**AWD Module — Distributed Web Architecture, 2026–2027**
 
 GreenCity is a microservices-based smart-city platform connecting citizens, municipal administrators, human resources, field maintenance teams, and physical municipal resources—enhanced by a shared AI recommendation engine.
 
@@ -35,8 +35,8 @@ GreenCity is a microservices-based smart-city platform connecting citizens, muni
 Municipal environmental management suffers from fragmented complaint reporting, manual staff scheduling that ignores live field workloads and leave, poor tracking of vehicle/equipment availability, and unverified cleanup outcomes.
 
 **GreenCity** unifies the end-to-end lifecycle:
-1. **Core MVP Scope (Validation 1 → Final Delivery):** Citizen complaint reporting & validation (`MS1`) → AI Top-3 Employee Recommendation (`MS5`) using HR skills/availability (`MS2`) and active tasks (`MS3`) → Field Task assignment, execution, before/after evidence & resource reservation (`MS3` + `MS4`) → Resolution tracking.
-2. **Phase 2 / Optional Stretch Scope:** Automated image-based complaint classification and urgency prediction in `MS5`.
+1. **Built and tested, with screens for the 3 roles:** Citizen complaint reporting & validation (`MS1`) → AI Top-3 Employee Recommendation (`MS5`) using HR skills/availability (`MS2`) and active tasks (`MS3`) → Field Task assignment, execution, before/after evidence & resource reservation (`MS3` + `MS4`) → Resolution tracking. Around it: attendance, leave and overtime (`MS2`); planned tasks and work records (`MS3`); bins, stock, maintenance and monthly indicators (`MS4`).
+2. **Left for later (optional):** Automated image-based complaint classification and urgency prediction in `MS5`.
 
 ---
 
@@ -94,19 +94,19 @@ GreenCity/
 ## 6. How to Run
 
 ### Prerequisites
-- Java 21+, Apache Maven 3.9+
+- Java 17 or newer, Apache Maven 3.9+
 - Python 3.11+ (for MS5)
 - Node.js 20+ (for Frontend)
 - Docker & Docker Compose (for full containerized stack)
 
-### Quick Validation 1 Run (Individual Service Skeletons — Standalone Mode)
+### Run One Service (Coding)
 
 Start the infrastructure first (see *Docker Compose* below). Each service then connects to its own database; Eureka is optional:
 
 ```bash
 # Compile & test all Java services + gateway/eureka/config-server
 cd Backend/microservices
-mvn test-compile
+mvn test
 
 # Start MS1 (port 8081)
 cd ms1-citizen-complaint
@@ -148,7 +148,9 @@ With the full stack running, open `http://localhost:4200`. Test accounts, roles,
 
 ## 7. Documentation & Deliverables
 
-- **Diagrams:** [Documentation/Diagrams/](Documentation/Diagrams/) (Global Architecture, Use Case, Whole-Domain & Per-Domain Class Diagrams, End-to-End Sequence Diagram)
-- **Technical Document:** [Documentation/Technical-Document/](Documentation/Technical-Document/) (LaTeX `.tex` + Markdown + printable PDF)
-- **Validation 1 Presentation:** [Documentation/Presentation/](Documentation/Presentation/)
+- **Diagrams:** [Documentation/Diagrams/](Documentation/Diagrams/) (architecture, use cases, classes, sequence; each as `.svg` and `.png`)
+- **Technical Document:** [Documentation/Technical-Document/](Documentation/Technical-Document/) (PDF made from the Markdown version; shorter LaTeX version)
+- **Presentation:** [Documentation/Presentation/](Documentation/Presentation/) (slides and speaker guide)
+- **Login, roles, test accounts:** [Documentation/keycloak/](Documentation/keycloak/)
+- **Postman requests:** [Documentation/GreenCity.postman_collection.json](Documentation/GreenCity.postman_collection.json)
 - **Project Checklist:** [TODO.md](TODO.md)
