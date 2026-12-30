@@ -1,28 +1,374 @@
 {
   "info": {
-    "name": "GreenCity Microservices — Validation 1",
+    "name": "GreenCity",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": "admin1"
+    },
+    {
+      "key": "password",
+      "value": "admin123"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
   "item": [
     {
-      "name": "MS1 Citizen & Complaint — Hello",
-      "request": { "method": "GET", "url": "http://localhost:8081/hello" }
+      "name": "Log in (run first; change user and password in the collection variables)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8180/realms/greencity/protocol/openid-connect/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "client_id",
+              "value": "greencity-frontend"
+            },
+            {
+              "key": "username",
+              "value": "{{username}}"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      }
     },
     {
-      "name": "MS2 Human Resources — Hello",
-      "request": { "method": "GET", "url": "http://localhost:8082/hello" }
+      "name": "Is each service up? (no login)",
+      "item": [
+        {
+          "name": "MS1 Citizen & Complaint — Hello",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "http://localhost:8081/hello"
+          }
+        },
+        {
+          "name": "MS2 Human Resources — Hello",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "http://localhost:8082/hello"
+          }
+        },
+        {
+          "name": "MS3 Field Operations — Hello",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "http://localhost:8083/hello"
+          }
+        },
+        {
+          "name": "MS4 Municipal Resources — Hello",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "http://localhost:8084/hello"
+          }
+        },
+        {
+          "name": "MS5 Shared AI Recommendation — Hello",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "http://localhost:8085/hello"
+          }
+        }
+      ]
     },
     {
-      "name": "MS3 Field Operations — Hello",
-      "request": { "method": "GET", "url": "http://localhost:8083/hello" }
+      "name": "MS1 Complaints",
+      "item": [
+        {
+          "name": "Report a problem (citizen)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/complaints",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"OVERFLOWING_BIN\",\n  \"title\": \"Full bin\",\n  \"description\": \"The bin has not been emptied.\",\n  \"latitude\": 36.8,\n  \"longitude\": 10.18\n}"
+            }
+          }
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/complaints"
+          }
+        },
+        {
+          "name": "Read one",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/complaints/{{id}}"
+          }
+        },
+        {
+          "name": "Start the review",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gateway}}/api/v1/complaints/{{id}}/review"
+          }
+        },
+        {
+          "name": "Validate",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/complaints/{{id}}/validate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"MEDIUM\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/cities"
+          }
+        }
+      ]
     },
     {
-      "name": "MS4 Municipal Resources — Hello",
-      "request": { "method": "GET", "url": "http://localhost:8084/hello" }
+      "name": "MS2 Human resources",
+      "item": [
+        {
+          "name": "Employees",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/employees"
+          }
+        },
+        {
+          "name": "Attendance today",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/employees/attendance"
+          }
+        },
+        {
+          "name": "Leave",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/leaves"
+          }
+        },
+        {
+          "name": "Overtime",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/overtime"
+          }
+        }
+      ]
     },
     {
-      "name": "MS5 Shared AI Recommendation — Hello",
-      "request": { "method": "GET", "url": "http://localhost:8085/hello" }
+      "name": "MS3 Field operations",
+      "item": [
+        {
+          "name": "Tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/tasks"
+          }
+        },
+        {
+          "name": "Read one",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/tasks/{{id}}"
+          }
+        },
+        {
+          "name": "Workload",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/tasks/workload"
+          }
+        },
+        {
+          "name": "Cancel",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/tasks/{{id}}/cancel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"No longer needed\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS4 Resources",
+      "item": [
+        {
+          "name": "Vehicles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/vehicles"
+          }
+        },
+        {
+          "name": "Equipment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/equipment"
+          }
+        },
+        {
+          "name": "Bins",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/bins"
+          }
+        },
+        {
+          "name": "Stock",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/stock"
+          }
+        },
+        {
+          "name": "Maintenance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/maintenance"
+          }
+        },
+        {
+          "name": "Indicators",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/indicators"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS5 Recommendations",
+      "item": [
+        {
+          "name": "Last 50",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/recommendations"
+          }
+        },
+        {
+          "name": "For a complaint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/recommendations/{{id}}"
+          }
+        },
+        {
+          "name": "Scoring versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/v1/models"
+          }
+        }
+      ]
     }
   ]
 }

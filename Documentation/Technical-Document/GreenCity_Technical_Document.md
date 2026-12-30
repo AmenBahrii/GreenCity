@@ -11,11 +11,11 @@
 
 | Member | Microservice / Component | Responsibility | Stack | Port | Database |
 |---|---|---|---|---|---|
-| **[Member 1 Name]** | `ms1-citizen-complaint` (MS1) | Cities, citizens, complaints, attachments, validation & tracking | Java 21 / Spring Boot 3.3 | `8081` | PostgreSQL 16 (`greencity_citizen_db`) |
-| **[Member 2 Name]** | `ms2-human-resources` (MS2) | Employees, specialties, schedules, attendance, leave, overtime | Java 21 / Spring Boot 3.3 | `8082` | PostgreSQL 16 (`greencity_hr_db`) |
-| **[Member 3 Name]** | `ms3-field-operations` (MS3) | Tasks, multi-employee assignments, evidence, status history, operations | Java 21 / Spring Boot 3.3 | `8083` | PostgreSQL 16 (`greencity_operations_db`) |
-| **[Member 4 Name]** | `ms4-municipal-resources` (MS4) | Vehicles, bins, equipment, stock, reservations, maintenance, indicators | Java 21 / Spring Boot 3.3 | `8084` | MySQL 8 (`greencity_resources_db`) |
-| **All 4 Members** *(Presenter: [Designated Member])* | `ms5-ai-recommendation` (MS5) | AI Top-3 employee ranking, scoring explanations, feedback & model versions | Python 3.13 / FastAPI | `8085` | MongoDB 7 (`greencity_ai_db`) |
+| **[Member 1 Name]** | `ms1-citizen-complaint` (MS1) | Cities, citizens, complaints, attachments, validation & tracking | Java 17 / Spring Boot 3.3 | `8081` | PostgreSQL 16 (`greencity_citizen_db`) |
+| **[Member 2 Name]** | `ms2-human-resources` (MS2) | Employees, specialties, schedules, attendance, leave, overtime | Java 17 / Spring Boot 3.3 | `8082` | PostgreSQL 16 (`greencity_hr_db`) |
+| **[Member 3 Name]** | `ms3-field-operations` (MS3) | Tasks, assignments, evidence, status history, work records, planned tasks | Java 17 / Spring Boot 3.3 | `8083` | PostgreSQL 16 (`greencity_operations_db`) |
+| **[Member 4 Name]** | `ms4-municipal-resources` (MS4) | Vehicles, bins, equipment, stock, reservations, maintenance, indicators | Java 17 / Spring Boot 3.3 | `8084` | MySQL 8 (`greencity_resources_db`) |
+| **All 4 Members** *(Presenter: [Designated Member])* | `ms5-ai-recommendation` (MS5) | Top-3 employee ranking, scoring explanations, feedback & model versions | Python 3.13 / FastAPI | `8085` | MongoDB 7 (`greencity_ai_db`) |
 | **All 4 Members** | Shared Infrastructure & Frontend | API Gateway, Eureka, Config Server, Keycloak, RabbitMQ, Docker, Angular Frontend | Spring Cloud / Angular | `4200`, `8080`, `8761`, `8888`, `8180` | — |
 
 ---
@@ -31,17 +31,20 @@ Municipal environmental departments deal with disconnected workflows when handli
 
 ### 2.2 Actors & Main Use Cases
 
-| Actor | Role Description | Core Use Cases |
-|---|---|---|
-| **Citizen** | Authenticated resident (`CITIZEN`) | Register profile, submit environmental complaints with location/photos, track complaint status history and resolution. |
-| **Municipal Administrator** | Supervisor / dispatcher (`ADMIN`) | Validate or reject complaints, confirm priority, review AI Top-3 employee recommendations, assign tasks, verify completion evidence, manage HR/resources. |
-| **Field Employee** | Municipal technician / crew (`EMPLOYEE`) | Check work schedule, check in/out, submit leave requests, inspect assigned tasks, reserve equipment/vehicles, upload before/after evidence, log `OperationRecord`. |
-| **AI Recommendation Engine (MS5)** | Automated internal system actor | Rank eligible employees from MS2/MS3 features, explain scores, capture admin override feedback and task outcomes. |
+There are three actors, one per Keycloak role. The recommendation service is part of the system, not an actor.
 
-### 2.3 Realistic Scope: Core MVP vs. Phase 2 Extensions
-To keep the implementation realistic within the semester timeline:
-- **Core MVP Scope (Mandatory Delivery):** Full CRUD and workflow integration across MS1–MS4 (`City`, `CitizenProfile`, `Complaint`, `Employee`, `Specialty`, `WorkSchedule`, `Attendance`, `LeaveRequest`, `Task`, `TaskAssignment`, `TaskEvidence`, `OperationRecord`, `Vehicle`, `Bin`, `Equipment`, `StockItem`, `ResourceReservation`, `EnvironmentalIndicator`), **MS5 Employee Recommendation Engine (Top 3 scoring + explanations)**, Keycloak RBAC, API Gateway, Eureka, Config Server, RabbitMQ, Docker Compose, and Angular Frontend.
-- **Phase 2 / Optional Extensions:** Automated complaint image classification (`MS5`), ML priority prediction (`MS5`), and advanced predictive maintenance analytics.
+| Actor | Role | Main use cases |
+|---|---|---|
+| **Citizen** | `CITIZEN` | Register, choose a city, report a problem with its position and photos, edit or delete it until the review starts, follow it until it is resolved. |
+| **Employee** | `EMPLOYEE` | See their own tasks, start and submit the work, add before and after photos, record the work done, take material from stock, check in and out, ask for leave, see their overtime. |
+| **Administrator** | `ADMIN`, for one city | Review, validate or reject complaints; choose among three suggested employees; reserve vehicles and equipment; verify, reassign or cancel tasks; plan tasks without a complaint; manage staff, leave, overtime, fleet, bins, stock and maintenance; follow the indicators. |
+
+![Use case diagram](../Diagrams/use-case-diagram.svg)
+
+### 2.3 Scope
+
+- **Built and tested:** every class of the class diagram, its API and its screens; the five services and their exchanges; the employee recommendation; Keycloak, API Gateway, Eureka, Config Server, RabbitMQ, Docker Compose and the Angular frontend.
+- **Left for later (optional):** recognising the problem from its photo and predicting its priority in MS5.
 
 ---
 
@@ -51,9 +54,9 @@ GreenCity enforces **one microservice per business capability (bounded context)*
 
 1. **MS1 — Citizen & Complaint Management (`ms1-citizen-complaint`):** Owns municipality definitions (`City`), citizen profiles, environmental complaints, attachments, and complaint status audit logs.
 2. **MS2 — Human Resources Management (`ms2-human-resources`):** Owns municipal employees, specialties, certifications, weekly work schedules, attendance/check-ins, leave requests, and overtime. Does *not* own task assignments.
-3. **MS3 — Field Operations & Maintenance (`ms3-field-operations`):** Owns tasks, employee assignments, execution status transitions, before/after evidence, and polymorphic `OperationRecord` logs. *MS3 owns assignments; MS2 owns employees; MS5 only recommends.*
-4. **MS4 — Municipal Resources & Environmental Monitoring (`ms4-municipal-resources`):** Owns physical fleet (`Vehicle`), smart/monitored `Bin`s, `Equipment`, `StockItem`/`StockMovement`, conflict-checked `ResourceReservation`, `ResourceMaintenance`, and `EnvironmentalIndicator` records.
-5. **MS5 — Shared AI & Intelligent Recommendation (`ms5-ai-recommendation`):** Stateless intelligence service + recommendation log store. Never owns core business tables; consumes HR and task data via APIs to rank candidates and explain decisions.
+3. **MS3 — Field Operations & Maintenance (`ms3-field-operations`):** Owns tasks, employee assignments, execution status transitions, before/after evidence, and `OperationRecord` entries (quantities and materials). *MS3 owns assignments; MS2 owns employees; MS5 only recommends.* It also creates planned tasks, which come from no complaint.
+4. **MS4 — Municipal Resources & Environmental Monitoring (`ms4-municipal-resources`):** Owns the fleet (`Vehicle`), `Bin`s and their fill level, `Equipment`, `StockItem`/`StockMovement`, conflict-checked `ResourceReservation`, `ResourceMaintenance`, and `EnvironmentalIndicator` records.
+5. **MS5 — Shared AI & Intelligent Recommendation (`ms5-ai-recommendation`):** Ranks employees with a fixed weighted score (specialty 40 %, availability 20 %, workload 20 %, deadline 10 %, overtime 10 %) and explains each one. No learning is involved. It stores only its recommendations, the choices made and how the tasks ended.
 
 ---
 
@@ -62,37 +65,42 @@ GreenCity enforces **one microservice per business capability (bounded context)*
 ### 4.1 Strict Isolation Rule
 Each microservice owns its private database schema. **Cross-service `@ManyToOne` annotations and SQL foreign keys are strictly forbidden.** Foreign identifiers are persisted as scalar values and resolved via APIs or events:
 
-| Owner Service | External Field Stored | Source Service | Resolution Mechanism |
+| Where it is stored | Field | Comes from | How it is obtained and checked |
 |---|---|---|---|
-| **MS2, MS3, MS4, MS5** | `cityId` | **MS1** (`City`) | Sync OpenFeign/REST (`GET /api/v1/cities/{id}`) |
-| **MS3** | `complaintId` | **MS1** (`Complaint`) | Async `ComplaintValidated` event + Sync OpenFeign (`GET /api/v1/complaints/{id}`) |
-| **MS3, MS5** | `employeeId` | **MS2** (`Employee`) | Sync OpenFeign/REST (`GET /api/v1/employees/{id}`, `/availability`) |
-| **MS4** | `taskId` | **MS3** (`Task`) | Sync OpenFeign (`GET /api/v1/tasks/{id}`) + Async `TaskCompleted` event |
-| **MS5** | `complaintId` | **MS1** (`Complaint`) | Sync REST (`POST /api/v1/recommendations/employees` payload / MS1 API) |
-| **MS5** | `taskOutcome` / workload | **MS3** (`Task`) | Sync REST (`GET /api/v1/tasks/workload`) + Async `TaskCompleted` event |
+| **MS2, MS4** | `cityId` | **MS1** (`City`) | The `city_id` claim of the administrator's login token |
+| **MS3** | `complaintId`, `cityId` | **MS1** (`Complaint`) | Event `ComplaintValidated`. A planned task has no `complaintId` and takes the city from the token |
+| **MS3** | `employeeId` | **MS2** (`Employee`) | Call `GET /api/v1/employees/{id}`: active, and of the same city |
+| **MS3** (`TaskResource`) | `resourceId` | **MS4** (`Vehicle`, `Equipment`) | Call `POST /api/v1/reservations` |
+| **MS4** | `taskId` | **MS3** (`Task`) | Received with the reservation; checked with `GET /api/v1/tasks/{id}` when an employee takes stock |
+| **MS5** | `complaintId`, `cityId` | **MS1** (`Complaint`) | Received with the request `POST /api/v1/recommendations/employees` |
+| **MS5** | `selectedEmployeeId`, `taskOutcome` | **MS2**, **MS3** | The administrator's choice, and events `TaskAssigned`, `TaskCompleted`, `TaskCancelled` |
+
+![Class diagram](../Diagrams/greencity-class-diagram.svg)
 
 ### 4.2 Database Engine Choices & Justifications
 
-| Service | Production / Docker DB | Local Dev / Test DB | Justification |
+| Service | Database (Docker) | Automated tests | Justification |
 |---|---|---|---|
 | **MS1** | **PostgreSQL 16** (`greencity_citizen_db`) | H2 (in-memory) | Strong relational integrity across `City` → `Complaint` → `ComplaintStatusHistory`, enum/timestamp indexing, and geospatial coordinate readiness (`latitude`, `longitude`). |
 | **MS2** | **PostgreSQL 16** (`greencity_hr_db`) | H2 (in-memory) | Strict relational constraints for multi-table HR joins (`Employee`, `WorkSchedule`, `Attendance`, `LeaveRequest`, `OvertimeRecord`). |
-| **MS3** | **PostgreSQL 16** (`greencity_operations_db`) | H2 (in-memory) | ACID transactions protecting task state transitions, multi-employee assignments, and audit histories. |
+| **MS3** | **PostgreSQL 16** (`greencity_operations_db`) | H2 (in-memory) | ACID transactions protecting task state transitions, assignments, and audit histories. |
 | **MS4** | **MySQL 8** (`greencity_resources_db`) | H2 (in-memory) | Mature InnoDB row-level transactional locking to guarantee conflict-free `ResourceReservation` windows and consistent `StockItem` deductions. |
-| **MS5** | **MongoDB 7** (`greencity_ai_db`) | SQLite / Mock | Document-oriented storage fits nested candidate score vectors, variable human-readable AI explanations, model metadata, and feedback logs without rigid DDL migrations. |
+| **MS5** | **MongoDB 7** (`greencity_ai_db`) | In-memory stand-in | Document-oriented storage fits nested candidate score vectors, variable human-readable AI explanations, model metadata, and feedback logs without rigid DDL migrations. |
 
 ---
 
 ## 5. Technical Architecture & Technology Stack
 
+![Technical architecture](../Diagrams/global-architecture.svg)
+
 ### 5.1 Required Stack Mapping
-- **Frontend (`:4200`):** **Angular 19+** Single-Page Application using `keycloak-js` (OIDC Authorization Code + PKCE). Sends all API requests exclusively through the API Gateway with `Authorization: Bearer <JWT>`.
+- **Frontend (`:4200`):** **Angular 19** Single-Page Application using `keycloak-js` (OIDC Authorization Code + PKCE). Sends all API requests exclusively through the API Gateway with `Authorization: Bearer <JWT>`.
 - **Keycloak (`:8180`):** Central identity provider (`greencity` realm) managing roles `CITIZEN`, `ADMIN`, and `EMPLOYEE`. Citizens register themselves; each administrator carries a `city_id` claim and manages only that city. The JWT `sub` claim acts as `keycloakUserId` across MS1/MS2 and `validatedBy` / `assignedBy` / `changedBy` audit fields.
 - **API Gateway (`:8080`):** Spring Cloud Gateway validating JWT signatures via Keycloak JWK Set, enforcing coarse route/role security (`401`/`403`), and routing via `lb://SERVICE-NAME` using Eureka.
-- **Eureka Server (`:8761`):** Service registry where MS1–MS4 (via `spring-cloud-starter-netflix-eureka-client`) and MS5 (via Eureka REST registration or `py_eureka_client`) register for dynamic discovery.
+- **Eureka Server (`:8761`):** Service registry where MS1–MS4 (via `spring-cloud-starter-netflix-eureka-client`) and MS5 (via `py_eureka_client`) register for dynamic discovery.
 - **Spring Cloud Config Server (`:8888`):** Serves centralized YAML/properties from `Backend/config-server/src/main/resources/configurations/` to MS1–MS4 at startup (Docker profile).
 - **RabbitMQ (`:5672` / `:15672`):** Topic exchange `greencity.events` with per-consumer durable queues, Dead Letter Exchange/Queue (`DLX`/`DLQ`), and `eventId` idempotency keys.
-- **Docker & Docker Compose:** Containerizes every microservice, infrastructure server, and database on an isolated bridge network (`greencity-net`).
+- **Docker & Docker Compose:** One file, two modes. Alone, it starts the databases, RabbitMQ and Keycloak for coding; with `--profile full` it starts all 16 containers on the network `greencity-net`. Photos and data are kept in volumes.
 
 ---
 
@@ -156,7 +164,7 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | `PUT` | `/api/v1/tasks/{id}/verify` | Admin verifies work & emits `TaskCompleted` | `200 OK`, `403`, `404`, `409` |
 
 ### 6.4 MS4 — Municipal Resources & Environmental Monitoring (`:8084`, `/api/v1`)
-**Enums:** `VehicleType`, `ResourceStatus`, `BinCondition`, `MovementType`, `ResourceType`, `ReservationStatus`, `MaintenanceStatus`
+**Enums:** `VehicleType`, `ResourceStatus`, `BinCondition`, `MovementType`, `ResourceType`, `ReservationStatus`, `MaintenanceStatus`, `IndicatorType`
 
 | Method | URI | Purpose | Status Codes |
 |---|---|---|---|
@@ -202,6 +210,17 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 
 **Outbox:** MS1, MS3 and MS4 save each event in an `outbox_events` table in the same transaction as the change itself. A sender publishes it every 500 ms and marks it sent once RabbitMQ confirms. If RabbitMQ is down, no event is lost: it leaves when RabbitMQ is back.
 
+### 7.2 The Main Flow
+
+The diagram shows a complaint from its report to the verified repair, what each service does when another one is down, and what happens when the task is cancelled.
+
+![Sequence diagram](../Diagrams/sequence-workflow.svg)
+
+### 7.3 What Was Checked
+
+- **Automated tests** in each service and in the gateway, without Docker (in-memory database).
+- **On the running project:** the main flow with MS2, MS3, MS4, MS5 and RabbitMQ stopped one at a time; access by role and by city, through the gateway and directly on each service; the attendance, leave, overtime, bin, stock, maintenance and indicator features.
+
 ---
 
 ## 8. Git Organization, Project Management, Schedule & Risks
@@ -211,18 +230,18 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 - **Branching & Ownership:** Each student develops on feature branches (`feat/ms1-...`, `feat/ms2-...`, `feat/ms3-...`, `feat/ms4-...`, `feat/ms5-...`) and commits directly under their own GitHub account.
 - **Project Tracking:** GitHub Projects Kanban board (`Backlog`, `Design Validated`, `In Progress`, `Integration Test`, `Done`) with each issue labeled by microservice and owner.
 
-### 8.2 Provisional Schedule
-1. **Sessions 1–4 (Completed / Current):** Topic selection, domain modeling, API & event contracts, diagrams, skeleton projects, Validation 1 defense.
-2. **Sessions 5–7:** Implement CRUD, PostgreSQL/MySQL/MongoDB repositories, unit tests, and Keycloak RBAC per microservice; implement MS5 scoring engine.
-3. **Sessions 8–9:** Connect OpenFeign clients + Resilience4j fallbacks + RabbitMQ event flows; wire Angular Frontend via API Gateway; full Docker Compose integration testing.
-4. **Session 10:** Final end-to-end defense and demonstration.
+### 8.2 Schedule
+1. **Sessions 1–4:** topic, domain model, API and event contracts, diagrams, first projects, Validation 1.
+2. **Sessions 5–7:** data and business rules of each service, tests, Keycloak roles, MS5 score. *Done.*
+3. **Sessions 8–9:** calls between services, RabbitMQ events, Angular screens, full Docker Compose. *Done.*
+4. **Session 10:** final demonstration and defense.
 
 ### 8.3 Main Risks & Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | **Cross-service integration delays** | High | Lock REST DTOs and RabbitMQ schemas early; test with OpenAPI/Swagger + Postman collection. |
-| **Service unavailability cascading** | High | Wrap OpenFeign clients with Resilience4j timeouts & explicit fallback paths (MS1→MS5, MS3→MS4). |
+| **Service unavailability cascading** | High | Wrap OpenFeign clients with Resilience4j timeouts & explicit answers for each case (MS1→MS5, MS3→MS2, MS3→MS4, MS4→MS3). |
 | **Duplicate RabbitMQ events** | Medium | Enforce unique `eventId` idempotency keys and configure Dead Letter Queues (`DLX`/`DLQ`). |
 | **Keycloak JWT mismatch across services** | Medium | Verify the JWT at the API Gateway and again in every service, with one issuer and a shared realm export (`greencity-realm.json`). |
-| **MS5 Python service discovery mismatch** | Medium | Register MS5 explicitly with Eureka via `py_eureka_client` / REST heartbeat and configure Gateway fallback route in Docker. |
+| **MS5 Python service discovery mismatch** | Medium | Register MS5 explicitly with Eureka via `py_eureka_client`; the gateway then finds it like the other services. |

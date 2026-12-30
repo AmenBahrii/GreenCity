@@ -42,8 +42,5 @@ Each service's `application.properties` was updated with:
 ```properties
 eureka.client.enabled=${EUREKA_ENABLED:true}
 
-#eureka
-eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
-eureka.client.register-with-eureka=true
-eureka.client.fetch-registry=true
+eureka.client.service-url.defaultZone=${EUREKA_URI:http://localhost:8761/eureka/}
 ```

@@ -8,6 +8,7 @@
 \usepackage{hyperref}
 \usepackage{xcolor}
 \usepackage{graphicx}
+\usepackage{pdflscape}
 \usepackage{enumitem}
 \usepackage{fancyhdr}
 
@@ -43,22 +44,29 @@ Municipal environmental services handle citizen issues---illegal dumping, overfl
 
 \subsection{Actors and General Use Cases}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Citizen (\texttt{CITIZEN}):} Registers profile, submits complaints with GPS coordinates and photo evidence, tracks status history until resolution.
-  \item \textbf{Administrator (\texttt{ADMIN}):} Validates or rejects complaints, sets priorities, reviews AI Top-3 employee recommendations, confirms task assignments, verifies completion evidence, and monitors environmental KPIs.
-  \item \textbf{Field Employee (\texttt{EMPLOYEE}):} Manages check-in/check-out and leave requests, executes assigned tasks, requests vehicles/equipment, uploads before/after photos, and logs \texttt{OperationRecord} metrics.
-  \item \textbf{AI Recommendation Service (MS5):} Aggregates HR availability (MS2) and live workload (MS3) to compute ranked employee recommendations with transparent explanations.
+  \item \textbf{Citizen (\texttt{CITIZEN}):} Registers, chooses a city, reports a problem with its position and photos, edits it until the review starts, and follows it until it is resolved.
+  \item \textbf{Administrator (\texttt{ADMIN}):} Works for one city. Validates or rejects complaints, chooses among three suggested employees, reserves vehicles and equipment, verifies, reassigns or cancels tasks, plans tasks without a complaint, and manages staff, leave, overtime, fleet, bins, stock, maintenance and indicators.
+  \item \textbf{Field Employee (\texttt{EMPLOYEE}):} Checks in and out, asks for leave, starts and submits assigned tasks, adds before and after photos, records the work done (\texttt{OperationRecord}), and takes material from stock.
 \end{itemize}
+The recommendation service (MS5) is part of the system, not an actor.
 
-\subsection{Realistic Scope: Core MVP vs. Phase 2 Extensions}
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{../Diagrams/use-case-diagram.png}
+\caption{Use case diagram}
+\end{figure}
+
+\subsection{Scope}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Core MVP (Mandatory):} Complete domain workflows across MS1--MS4, MS5 Top-3 Employee Recommendation Engine, Keycloak security, API Gateway, Eureka, Config Server, RabbitMQ, Docker Compose, and Angular Frontend.
-  \item \textbf{Phase 2 / Optional:} Automated image-based complaint classification and urgency prediction in MS5.
+  \item \textbf{Built and tested:} every class of the class diagram with its API and screens, the exchanges between the five services, the employee recommendation, Keycloak, API Gateway, Eureka, Config Server, RabbitMQ, Docker Compose, and the Angular frontend.
+  \item \textbf{Left for later (optional):} recognising the problem from its photo and predicting its priority in MS5.
 \end{itemize}
 
 \section{Microservices Breakdown \& Team Distribution}
 GreenCity follows Domain-Driven Design (\textbf{one microservice per bounded context}, zero overlap, no table-based split):
 
 \begin{center}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lllll@{}}
 \toprule
 \textbf{Owner} & \textbf{Service} & \textbf{Bounded Context} & \textbf{Stack} & \textbf{Database} \\
@@ -69,19 +77,27 @@ GreenCity follows Domain-Driven Design (\textbf{one microservice per bounded con
 {[Member 4 Name]} & \texttt{ms4-municipal-resources} (:8084) & Vehicles, Bins, Stock, Reservations & Spring Boot 3.3 & MySQL 8 \\
 All 4 Members & \texttt{ms5-ai-recommendation} (:8085) & AI Ranking, Scores, Feedback & Python / FastAPI & MongoDB 7 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 \section{Database Ownership \& Polyglot Justification}
 \subsection{Database-per-Service Isolation}
-Each service owns an isolated database. Cross-service \texttt{@ManyToOne} JPA mappings and SQL foreign keys are prohibited. External identifiers (\texttt{cityId}, \texttt{complaintId}, \texttt{employeeId}, \texttt{taskId}) are stored as scalar fields and resolved through OpenFeign/REST APIs or RabbitMQ events.
+Each service owns an isolated database. Cross-service \texttt{@ManyToOne} JPA mappings and SQL foreign keys are prohibited. External identifiers (\texttt{cityId}, \texttt{complaintId}, \texttt{employeeId}, \texttt{taskId}) are stored as plain numbers received through a call or an event. \texttt{cityId} comes from the administrator's login token.
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{../Diagrams/greencity-class-diagram.png}
+\caption{Class diagram, one database per service}
+\end{figure}
+\end{landscape}
 
 \subsection{Database Engine Justification}
 \begin{itemize}[leftmargin=*]
   \item \textbf{PostgreSQL 16 (MS1, MS2, MS3):} Strict ACID transactional integrity for complaint lifecycles, complex HR relational constraints, and task state auditing, plus geospatial readiness for GPS coordinates.
   \item \textbf{MySQL 8 (MS4):} Reliable InnoDB row-level locking to enforce conflict-free vehicle/equipment reservation time windows and consistent stock inventory deductions.
   \item \textbf{MongoDB 7 (MS5):} Document model naturally fits flexible candidate score breakdowns, human-readable AI explanations, model version metadata, and feedback logs.
-  \item \textbf{H2 (Local/Test Profile):} Zero-configuration in-memory database enabling standalone Validation 1 startup and fast isolated unit tests.
+  \item \textbf{H2 (automated tests only):} In-memory database, so the tests need no Docker.
 \end{itemize}
 
 \section{Global Technical Architecture}
@@ -92,40 +108,56 @@ Each service owns an isolated database. Cross-service \texttt{@ManyToOne} JPA ma
   \item \textbf{Spring Cloud Config Server (:8888):} Centralized configuration repository (\texttt{Backend/config-server/src/main/resources/configurations/}).
   \item \textbf{Keycloak (:8180):} Identity provider (\texttt{greencity} realm, roles \texttt{CITIZEN}, \texttt{ADMIN}, \texttt{EMPLOYEE}). Each administrator carries a \texttt{city\_id} claim and manages only that city.
   \item \textbf{RabbitMQ (:5672 / :15672):} Topic exchange \texttt{greencity.events} with durable queues, DLX/DLQ, and idempotent event handling.
-  \item \textbf{Docker Compose:} Orchestrates all containers on the \texttt{greencity-net} bridge network.
+  \item \textbf{Docker Compose:} One file, two modes: databases, RabbitMQ and Keycloak alone for coding, or all 16 containers with \texttt{-{}-profile full}.
 \end{itemize}
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{../Diagrams/global-architecture.png}
+\caption{Technical architecture}
+\end{figure}
+\end{landscape}
 
 \section{Microservice Designs, REST Contracts \& Fallbacks}
 \subsection{MS1 --- Citizen \& Complaint Management (:8081)}
 \textbf{Entities:} \texttt{City}, \texttt{CitizenProfile}, \texttt{Complaint}, \texttt{ReportAttachment}, \texttt{ComplaintStatusHistory}.\\
-\textbf{Key Endpoints:} \texttt{POST /api/v1/complaints} (201, 400, 401), \texttt{GET /api/v1/complaints/\{id\}} (200, 404), \texttt{PUT /api/v1/complaints/\{id\}/validate} (200, 403, 404, 409), \texttt{PUT /api/v1/complaints/\{id\}/reject} (200, 403, 404, 409), \texttt{POST /api/v1/complaints/\{id\}/attachments} (201, 404).\\
-\textbf{Interactions \& Fallback:} Calls MS5 synchronously via OpenFeign during validation for Top-3 employee suggestions; publishes \texttt{ComplaintValidated} to RabbitMQ; consumes \texttt{TaskAssigned} and \texttt{TaskCompleted}. \textit{Fallback:} If MS5 is unavailable, validation still succeeds with \texttt{recommendationFallback=true} so an admin can assign manually.
+\textbf{Key Endpoints:} \texttt{POST /api/v1/complaints} (201, 400, 401), \texttt{GET /api/v1/complaints/\{id\}} (200, 404), \texttt{PUT /api/v1/complaints/\{id\}/validate} (200, 403, 404, 409), \texttt{PUT /api/v1/complaints/\{id\}/reject} (200, 403, 404, 409), \texttt{PUT /api/v1/complaints/\{id\}/review} (200, 403, 404, 409), \texttt{POST /api/v1/complaints/\{id\}/attachments} (201, 400, 404, 413).\\
+\textbf{Interactions \& Fallback:} Calls MS5 synchronously via OpenFeign during validation for Top-3 employee suggestions; publishes \texttt{ComplaintValidated} to RabbitMQ; consumes \texttt{TaskAssigned}, \texttt{TaskStarted}, \texttt{TaskCompleted} and \texttt{TaskCancelled}. \textit{Fallback:} If MS5 is unavailable, validation still succeeds with \texttt{recommendationFallback=true} so an admin can assign manually.
 
 \subsection{MS2 --- Human Resources Management (:8082)}
 \textbf{Entities:} \texttt{Employee}, \texttt{Specialty}, \texttt{EmployeeSpecialty}, \texttt{WorkSchedule}, \texttt{Attendance}, \texttt{LeaveRequest}, \texttt{OvertimeRecord}.\\
-\textbf{Key Endpoints:} \texttt{POST /api/v1/employees} (201, 400, 403, 409), \texttt{GET /api/v1/employees/\{id\}} (200, 404), \texttt{GET /api/v1/employees/availability} (200, 400), \texttt{POST /api/v1/employees/\{id\}/attendance/check-in} (200, 404, 409), \texttt{POST /api/v1/leaves} (201, 400).\\
-\textbf{Interactions \& Fallback:} Called synchronously by MS5 (availability scoring) and MS3 (active employee check); calls MS1 to verify \texttt{cityId}. \textit{Fallback:} If MS1 is unreachable during employee registration, rejects strictly with \texttt{503} or queues city verification.
+\textbf{Key Endpoints:} \texttt{POST /api/v1/employees} (201, 400, 403, 409), \texttt{GET /api/v1/employees/\{id\}} (200, 404), \texttt{GET /api/v1/employees/availability} (200, 400), \texttt{POST /api/v1/employees/\{id\}/attendance/check-in} and \texttt{/check-out} (200, 403, 404, 409), \texttt{POST /api/v1/leaves} (201, 400, 403, 409), \texttt{PUT /api/v1/leaves/\{id\}/decision} and \texttt{PUT /api/v1/overtime/\{id\}/decision} (200, 403, 404, 409).\\
+\textbf{Interactions \& Fallback:} Called synchronously by MS5 (availability scoring) and MS3 (active employee check). It calls no other service and uses no events. Late arrivals and overtime are worked out from the schedule at check-in and check-out; the administrator approves overtime and leave. \textit{If MS2 is down:} MS5 answers \texttt{503} and MS3 refuses the assignment.
 
 \subsection{MS3 --- Field Operations \& Maintenance (:8083)}
-\textbf{Entities:} \texttt{Task}, \texttt{TaskAssignment}, \texttt{TaskEvidence}, \texttt{TaskStatusHistory}, \texttt{OperationRecord}.\\
-\textbf{Key Endpoints:} \texttt{POST /api/v1/tasks} (201, 400, 403), \texttt{GET /api/v1/tasks/workload} (200), \texttt{POST /api/v1/tasks/\{id\}/assign} (200, 403, 404, 409), \texttt{PATCH /api/v1/tasks/\{id\}/status} (200, 404, 409), \texttt{POST /api/v1/tasks/\{id\}/evidence} (201, 404), \texttt{PUT /api/v1/tasks/\{id\}/verify} (200, 403, 404, 409).\\
-\textbf{Interactions \& Fallback:} Consumes \texttt{ComplaintValidated} (creates pending task); calls MS2 (verify employee) and MS4 (OpenFeign \texttt{POST /api/v1/reservations} for immediate conflict check); emits \texttt{TaskAssigned} and \texttt{TaskCompleted}. \textit{Fallback:} If MS4 is down, task enters \texttt{PENDING\_RESOURCES} instead of failing assignment.
+\textbf{Entities:} \texttt{Task} (with its \texttt{TaskResource} list), \texttt{TaskAssignment}, \texttt{TaskEvidence}, \texttt{TaskStatusHistory}, \texttt{OperationRecord}.\\
+\textbf{Key Endpoints:} \texttt{POST /api/v1/tasks} (201, 400, 403), \texttt{GET /api/v1/tasks/workload} (200), \texttt{POST /api/v1/tasks/\{id\}/assign} (200, 403, 404, 409, 503), \texttt{PUT /api/v1/tasks/\{id\}/resources}, \texttt{/unassign} and \texttt{/cancel} (200, 403, 404, 409), \texttt{POST /api/v1/tasks/\{id\}/operations} (201, 400, 404, 409), \texttt{PATCH /api/v1/tasks/\{id\}/status} (200, 404, 409), \texttt{POST /api/v1/tasks/\{id\}/evidence} (201, 404), \texttt{PUT /api/v1/tasks/\{id\}/verify} (200, 403, 404, 409).\\
+\textbf{Interactions \& Fallback:} Consumes \texttt{ComplaintValidated} (creates pending task); calls MS2 (verify employee) and MS4 (OpenFeign \texttt{POST /api/v1/reservations} for immediate conflict check); emits \texttt{TaskAssigned}, \texttt{TaskStarted}, \texttt{TaskCompleted} and \texttt{TaskCancelled}. \textit{Fallback:} If MS4 is down, the employee stays assigned and the task waits in \texttt{PENDING\_RESOURCES} until the administrator retries. If MS2 is down, the assignment is refused (\texttt{503}).
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{../Diagrams/sequence-workflow.png}
+\caption{From a complaint to a verified repair}
+\end{figure}
+
 
 \subsection{MS4 --- Municipal Resources \& Environmental Monitoring (:8084)}
 \textbf{Entities:} \texttt{Vehicle}, \texttt{Bin}, \texttt{Equipment}, \texttt{StockItem}, \texttt{StockMovement}, \texttt{ResourceReservation}, \texttt{ResourceMaintenance}, \texttt{EnvironmentalIndicator}.\\
-\textbf{Key Endpoints:} \texttt{GET/POST /api/v1/vehicles} (200, 201), \texttt{PATCH /api/v1/bins/\{id\}/telemetry} (200, 404), \texttt{POST /api/v1/stock/\{id\}/movements} (201, 404, 409), \texttt{POST /api/v1/reservations} (201, 400, 404, 409 Conflict), \texttt{DELETE /api/v1/reservations/\{id\}} (204, 404), \texttt{GET /api/v1/indicators} (200).\\
-\textbf{Interactions \& Fallback:} Validates reservations synchronously for MS3 (returning \texttt{409 Conflict} on time-window overlap), emits \texttt{ResourceReserved}, and consumes \texttt{TaskCompleted} to release reservations and refresh indicators.
+\textbf{Key Endpoints:} \texttt{GET/POST /api/v1/vehicles} (200, 201), \texttt{PATCH /api/v1/bins/\{id\}/telemetry} (200, 404), \texttt{POST /api/v1/stock/\{id\}/movements} (201, 403, 404, 409, 503), \texttt{POST /api/v1/maintenance} (201, 400, 404), \texttt{PATCH /api/v1/maintenance/\{id\}} (200, 404, 409), \texttt{POST /api/v1/reservations} (201, 400, 404, 409 Conflict), \texttt{DELETE /api/v1/reservations/\{id\}} (204, 404), \texttt{GET /api/v1/indicators} (200).\\
+\textbf{Interactions \& Fallback:} Validates reservations synchronously for MS3 (returning \texttt{409 Conflict} on time-window overlap), emits \texttt{ResourceReserved}, and consumes \texttt{TaskCompleted} and \texttt{TaskCancelled} to release reservations and count the indicators. Calls MS3 when an employee takes stock, to check that the task is theirs and in progress. \textit{Fallback:} If MS3 is down, the movement is refused (\texttt{503}) and the stock is unchanged.
 
 \subsection{MS5 --- Shared AI \& Intelligent Recommendation (:8085)}
 \textbf{Collections:} \texttt{recommendation\_requests}, \texttt{recommendations}, \texttt{recommendation\_feedback}, \texttt{model\_versions}.\\
-\textbf{Key Endpoints:} \texttt{GET /hello} (200), \texttt{POST /api/v1/recommendations/employees} (200, 422, 503), \texttt{GET /api/v1/recommendations/\{complaint\_id\}} (200, 404), \texttt{POST /api/v1/recommendations/\{id\}/feedback} (201, 404), \texttt{GET /api/v1/models} (200).\\
-\textbf{Interactions \& Fallback:} Queries MS2 availability and MS3 workload over REST via Eureka; consumes \texttt{TaskCompleted} via RabbitMQ (\texttt{aio-pika}) to record real outcomes. \textit{Fallback:} Returns \texttt{503} if MS2 is down; degrades gracefully with explicit warning if MS3 workload is unavailable.
+\textbf{Key Endpoints:} \texttt{GET /hello} (200), \texttt{POST /api/v1/recommendations/employees} (200, 422, 503), \texttt{GET /api/v1/recommendations} (200), \texttt{GET /api/v1/recommendations/\{complaint\_id\}} (200, 404), \texttt{POST /api/v1/recommendations/\{id\}/feedback} (201, 404), \texttt{GET /api/v1/models} (200).\\
+\textbf{Score:} specialty 40\,\%, availability 20\,\%, workload 20\,\%, deadline 10\,\%, overtime 10\,\%. A fixed formula, without learning.\\
+\textbf{Interactions \& Fallback:} Queries MS2 availability and MS3 workload over REST via Eureka; consumes \texttt{TaskAssigned}, \texttt{TaskCompleted} and \texttt{TaskCancelled} (\texttt{aio-pika}) to record who was chosen and how the task ended. \textit{Fallback:} Returns \texttt{503} if MS2 is down; degrades gracefully with explicit warning if MS3 workload is unavailable.
 
 \section{Repository Organization, Schedule \& Risks}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Git & PM Tool:} Public GitHub repo (\texttt{Backend/}, \texttt{Frontend/}, \texttt{Documentation/}, \texttt{README.md}) with teacher added as collaborator; GitHub Projects board tracking issues per student.
-  \item \textbf{Schedule:} Sessions 1--4 (Design \& Validation 1) $\rightarrow$ Sessions 5--7 (CRUD, DBs, Keycloak, MS5 model) $\rightarrow$ Sessions 8--9 (OpenFeign, RabbitMQ, Angular integration, Docker) $\rightarrow$ Session 10 (Final Defense).
-  \item \textbf{Key Risks:} Cascading service outages (mitigated by Resilience4j fallbacks), duplicate RabbitMQ messages (mitigated by \texttt{eventId} idempotency + DLQ), and cross-service schema drift (mitigated by shared OpenAPI/AsyncAPI contracts).
+  \item \textbf{Git \& PM Tool:} Public GitHub repo (\texttt{Backend/}, \texttt{Frontend/}, \texttt{Documentation/}, \texttt{README.md}) with teacher added as collaborator; GitHub Projects board tracking issues per student.
+  \item \textbf{Schedule:} Sessions 1--4 (Design \& Validation 1) $\rightarrow$ Sessions 5--7 (business rules, databases, Keycloak, MS5 score; done) $\rightarrow$ Sessions 8--9 (OpenFeign, RabbitMQ, Angular screens, Docker; done) $\rightarrow$ Session 10 (Final Defense).
+  \item \textbf{Key Risks:} Cascading service outages (mitigated by Resilience4j fallbacks), duplicate RabbitMQ messages (mitigated by \texttt{eventId} idempotency + DLQ), and cross-service schema drift (mitigated by the OpenAPI page of each service and the event list in this document).
 \end{itemize}
 
 \end{document}

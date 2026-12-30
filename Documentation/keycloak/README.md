@@ -7,7 +7,7 @@ Keycloak runs on `http://localhost:8180`. On its first start it imports `greenci
 | Role | How the account is created | What it may do |
 |---|---|---|
 | `CITIZEN` | The person registers on the login page | Their own profile and complaints |
-| `EMPLOYEE` | In the Keycloak console | Field operations, HR and resources |
+| `EMPLOYEE` | In the Keycloak console, with the email of their employee record | Their own tasks, attendance, leave and overtime; material for their tasks |
 | `ADMIN` | In the Keycloak console, with a city | Everything municipal, **for their own city only** |
 
 Names, emails, passwords and roles exist only in Keycloak. The services store just the user's Keycloak id (`sub`).
@@ -35,7 +35,7 @@ Only the Keycloak console can see or change **City ID**; people cannot choose it
 ## Where the token is checked
 
 1. **Gateway:** signature, issuer, expiry, then whether the role may use that area at all.
-2. **Each service, again:** the same token checks, so calling a service directly does not avoid them. MS1 also checks the owner of a complaint and the city of the administrator, and MS5 the role and the city. MS2, MS3 and MS4 have no business endpoints yet, so they only check the token for now.
+2. **Each service, again:** the same token checks, so calling a service directly does not avoid them. Each service then checks the role and the city, and whose record it is: a citizen reaches only their own complaints, an employee only their own tasks, attendance, leave and overtime.
 
 Answers: `401` without a valid token, `403` when the role or the city does not allow it. `/hello`, health, metrics and the API documentation stay public on each service.
 
