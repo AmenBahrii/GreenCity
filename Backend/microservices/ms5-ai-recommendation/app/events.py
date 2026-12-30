@@ -1,4 +1,4 @@
-"""Listens to MS3: who was finally assigned, and whether the task was finished on time."""
+"""Listens to MS3: who was finally assigned, and how the task ended."""
 import asyncio
 import json
 import logging
@@ -23,6 +23,8 @@ def rank_of(recommendation: dict, employee_id: int) -> int | None:
 async def handle(event: dict, store: Store) -> None:
     """Handling the same event twice writes the same values, so repeated deliveries do no harm."""
     task = event["payload"]
+    if task.get("complaintId") is None:
+        return  # Planned by the city itself, without a complaint
     recommendation = await store.latest_recommendation(task["complaintId"])
     if recommendation is None:
         return  # Assigned without a recommendation, while MS5 was down
@@ -36,6 +38,8 @@ async def handle(event: dict, store: Store) -> None:
         await store.save_feedback(recommendation["_id"], {
             "taskOutcome": "COMPLETED_ON_TIME" if task["onTime"] else "COMPLETED_LATE",
         })
+    elif event["eventType"] == "TaskCancelled":
+        await store.save_feedback(recommendation["_id"], {"taskOutcome": "CANCELLED"})
 
 
 async def listen(store: Store) -> None:
@@ -55,7 +59,7 @@ async def listen(store: Store) -> None:
         await (await channel.declare_queue(f"{QUEUE}.dlq", durable=True)).bind(dead_letters, QUEUE)
         queue = await channel.declare_queue(QUEUE, durable=True, arguments={
             "x-dead-letter-exchange": DEAD_LETTER_EXCHANGE, "x-dead-letter-routing-key": QUEUE})
-        for key in ("task.assigned", "task.completed"):
+        for key in ("task.assigned", "task.completed", "task.cancelled"):
             await queue.bind(exchange, key)
         await queue.consume(lambda message: receive(message, store))
         await asyncio.Future()

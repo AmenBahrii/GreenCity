@@ -82,3 +82,36 @@ def test_event_of_a_complaint_without_recommendation_is_ignored(store):
 def test_unknown_priority_is_refused():
     body = {"complaintId": 1, "problemCategory": "OTHER", "priority": "URGENT", "cityId": 1}
     assert client.post("/api/v1/recommendations/employees", json=body, headers=headers()).status_code == 422
+
+
+def test_task_without_complaint_is_ignored_and_a_cancelled_one_remembered(store):
+    recommend()
+    for complaint in (None, 1):
+        task = {"complaintId": complaint, "reason": "Duplicate"}
+        asyncio.run(events.handle({"eventType": "TaskCancelled", "payload": task}, store))
+    assert store.feedback == {"r1": {"taskOutcome": "CANCELLED"}}
+
+
+def test_history_shows_the_choice_to_the_city_only():
+    recommend()
+    recommend()
+    feedback("r1", selectedEmployeeId=1, overrideReason="Knows the street")
+    newest, oldest = client.get("/api/v1/recommendations", headers=headers()).json()
+    assert newest["selectedEmployeeId"] is None and newest["generatedAt"] == "2027-01-04T09:00:00Z"
+    assert (oldest["recommendedRank"], oldest["overrideReason"]) == (2, "Knows the street")
+    assert client.get("/api/v1/recommendations", headers=headers(city_id=2)).json() == []
+    assert client.get("/api/v1/recommendations", headers=headers(roles=("EMPLOYEE",))).status_code == 403
+    assert client.get("/api/v1/recommendations", headers=headers(city_id=None)).status_code == 403
+
+
+def test_accuracy_is_how_often_the_first_suggestion_was_followed():
+    def accuracy():
+        return client.get("/api/v1/models", headers=headers()).json()[0]["accuracy"]
+
+    recommend()
+    assert accuracy() is None
+    feedback("r1", selectedEmployeeId=2)
+    assert accuracy() == 1
+    recommend()
+    feedback("r2", selectedEmployeeId=1, overrideReason="Knows the street")
+    assert accuracy() == 0.5

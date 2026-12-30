@@ -9,7 +9,8 @@ Ranks the three best employees for a complaint, with a reason for each. The admi
 - **Score:** specialty 40%, availability 20%, workload 20%, deadline 10%, overtime 10% (`app/scoring.py`).
 - **Calls MS2** for employees. If MS2 is down it answers `503`: it never invents employees.
 - **Calls MS3** for workloads. If MS3 is down it still ranks, with a warning.
-- **Receives:** `TaskAssigned`, `TaskCompleted`, to store how each recommendation turned out.
+- **Receives:** `TaskAssigned`, `TaskCompleted`, `TaskCancelled`, to store how each recommendation turned out.
+- **History:** `GET /api/v1/recommendations` lists the city's last 50 with the choice and result; `GET /api/v1/models` gives how often the first suggestion was followed.
 
 ## Run Locally
 ```bash

@@ -19,7 +19,8 @@ class Store:
         await self.db.model_versions.update_one(
             {"_id": ALGORITHM_VERSION},
             {"$setOnInsert": {"description": "Weighted sum of five scores from 0 to 100", "weights": WEIGHTS,
-                              "active": True, "createdAt": _now()}},
+                              "active": True, "createdAt": _now()},
+             "$set": {"modelName": "Employee recommendation", "algorithmType": "WEIGHTED_SCORING"}},
             upsert=True,
         )
 
@@ -48,6 +49,13 @@ class Store:
 
     async def latest_recommendation(self, complaint_id: int) -> dict | None:
         return await self.db.recommendations.find_one({"complaintId": complaint_id}, sort=[("generatedAt", -1)])
+
+    async def city_recommendations(self, city_id: int, limit: int) -> list[dict]:
+        """The newest first, each with its feedback (empty if there is none)."""
+        rows = await self.db.recommendations.find({"cityId": city_id}).sort("generatedAt", -1).to_list(limit)
+        feedback = {f["_id"]: f async for f in self.db.recommendation_feedback.find(
+            {"_id": {"$in": [row["_id"] for row in rows]}})}
+        return [{**row, "feedback": feedback.get(row["_id"], {})} for row in rows]
 
     async def save_feedback(self, recommendation_id: str, fields: dict) -> dict:
         """One feedback per recommendation; the screen and the TaskAssigned event both complete it."""

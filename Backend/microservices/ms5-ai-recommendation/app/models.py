@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,8 +56,24 @@ class FeedbackResponseDTO(ApiModel):
     task_outcome: Optional[str] = None
 
 
+class RecommendationHistoryDTO(ApiModel):
+    """A past recommendation, what the administrator chose and how the task ended."""
+    recommendation_id: str
+    complaint_id: int
+    generated_at: datetime
+    candidates: List[CandidateScoreDTO]
+    selected_employee_id: Optional[int] = None
+    recommended_rank: Optional[int] = None
+    override_reason: Optional[str] = None
+    task_outcome: Optional[str] = None
+
+
 class ModelVersionDTO(ApiModel):
     version: str
+    model_name: str
+    algorithm_type: str
     description: str
     weights: dict[str, float]
     active: bool
+    # From 0 to 1; empty until an administrator of the city has chosen somebody
+    accuracy: Optional[float] = None

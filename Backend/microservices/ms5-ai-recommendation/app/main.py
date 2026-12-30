@@ -1,7 +1,7 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timezone
 from typing import Annotated
 
 import py_eureka_client.eureka_client as eureka_client
@@ -10,9 +10,9 @@ from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
 
 from app import clients, events, scoring
-from app.models import (FeedbackRequestDTO, FeedbackResponseDTO, ModelVersionDTO, RecommendationRequestDTO,
-                        RecommendationResponseDTO)
-from app.security import Admin, Token, require_own_city
+from app.models import (FeedbackRequestDTO, FeedbackResponseDTO, ModelVersionDTO, RecommendationHistoryDTO,
+                        RecommendationRequestDTO, RecommendationResponseDTO)
+from app.security import Admin, Token, own_city, require_own_city
 from app.store import Store
 
 
@@ -106,6 +106,15 @@ async def recommend_employees(payload: RecommendationRequestDTO, admin: Admin, t
     return {**recommendation, "recommendationId": recommendation_id, "algorithmVersion": scoring.ALGORITHM_VERSION}
 
 
+@app.get("/api/v1/recommendations", response_model=list[RecommendationHistoryDTO])
+async def get_history(admin: Admin, store: Db):
+    """The last 50 recommendations of the administrator's city."""
+    rows = await store.city_recommendations(own_city(admin), 50)
+    # MongoDB gives back UTC dates without saying so
+    return [{**row, **row["feedback"], "recommendationId": row["_id"],
+             "generatedAt": row["generatedAt"].replace(tzinfo=timezone.utc)} for row in rows]
+
+
 @app.get("/api/v1/recommendations/{complaint_id}", response_model=RecommendationResponseDTO)
 async def get_recommendation(complaint_id: int, admin: Admin, store: Db):
     """The latest recommendation made for a complaint."""
@@ -137,6 +146,11 @@ async def save_feedback(recommendation_id: str, payload: FeedbackRequestDTO, adm
 
 @app.get("/api/v1/models", response_model=list[ModelVersionDTO])
 async def get_models(admin: Admin, store: Db):
-    """The scoring versions and their weights."""
+    """The scoring versions, their weights, and how often this city followed the first suggestion of each."""
     await store.save_model_version()
-    return await store.model_versions()
+    chosen: dict[str, list[bool]] = {}
+    for row in await store.city_recommendations(own_city(admin), 1000):
+        if row["candidates"] and "selectedEmployeeId" in row["feedback"]:
+            chosen.setdefault(row["algorithmVersion"], []).append(row["feedback"]["recommendedRank"] == 1)
+    return [{**model, "accuracy": sum(followed) / len(followed) if (followed := chosen.get(model["version"])) else None}
+            for model in await store.model_versions()]

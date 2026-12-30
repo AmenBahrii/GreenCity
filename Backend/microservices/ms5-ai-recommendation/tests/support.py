@@ -1,4 +1,5 @@
 import time
+from datetime import datetime
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -49,7 +50,8 @@ class FakeStore:
 
     async def save_recommendation(self, recommendation):
         id = f"r{len(self.recommendations) + 1}"
-        self.recommendations[id] = {**recommendation, "_id": id, "algorithmVersion": "v1"}
+        self.recommendations[id] = {**recommendation, "_id": id, "algorithmVersion": "v1",
+                                    "generatedAt": datetime(2027, 1, 4, 9, 0)}
         return id
 
     async def find_recommendation(self, id):
@@ -57,6 +59,17 @@ class FakeStore:
 
     async def latest_recommendation(self, complaint_id):
         return next((r for r in reversed(self.recommendations.values()) if r["complaintId"] == complaint_id), None)
+
+    async def city_recommendations(self, city_id, limit):
+        rows = [r for r in reversed(self.recommendations.values()) if r["cityId"] == city_id]
+        return [{**r, "feedback": self.feedback.get(r["_id"], {})} for r in rows[:limit]]
+
+    async def save_model_version(self):
+        pass
+
+    async def model_versions(self):
+        return [{"version": "v1", "modelName": "Employees", "algorithmType": "WEIGHTED_SCORING", "description": "d",
+                 "weights": {}, "active": True}]
 
     async def save_feedback(self, id, fields):
         self.feedback.setdefault(id, {}).update(fields)
