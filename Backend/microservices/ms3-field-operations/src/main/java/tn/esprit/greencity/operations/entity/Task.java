@@ -80,6 +80,10 @@ public class Task {
     @OrderBy("id")
     private List<TaskStatusHistory> history = new ArrayList<>();
 
+    @OneToMany(mappedBy = "task", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
+    private List<OperationRecord> operations = new ArrayList<>();
+
     @ElementCollection
     @CollectionTable(name = "task_resources", joinColumns = @JoinColumn(name = "task_id"))
     private List<TaskResource> resources = new ArrayList<>();
@@ -119,6 +123,10 @@ public class Task {
 
     public void addEvidence(Long employeeId, String fileUrl, EvidenceType type) {
         evidence.add(new TaskEvidence(this, employeeId, fileUrl, type));
+    }
+
+    public void addOperation(OperationType type, Double quantity, String unit, String materialsUsed, String notes) {
+        operations.add(new OperationRecord(this, type, quantity, unit, materialsUsed, notes));
     }
 
     /** The assignment that counts today, if any. */
@@ -178,6 +186,10 @@ public class Task {
 
     public List<TaskEvidence> getEvidence() {
         return evidence;
+    }
+
+    public List<OperationRecord> getOperations() {
+        return operations;
     }
 
     public List<TaskStatusHistory> getHistory() {

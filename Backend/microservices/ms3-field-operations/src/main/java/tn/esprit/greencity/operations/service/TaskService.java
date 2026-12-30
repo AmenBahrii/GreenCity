@@ -13,6 +13,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import tn.esprit.greencity.operations.dto.CreateTaskRequest;
+import tn.esprit.greencity.operations.dto.OperationRequest;
 import tn.esprit.greencity.operations.dto.TaskDetailResponse;
 import tn.esprit.greencity.operations.dto.TaskResponse;
 import tn.esprit.greencity.operations.dto.VerifyTaskRequest;
@@ -43,6 +45,8 @@ public class TaskService {
     private static final int DUE_SOON_DAYS = 2;
     private static final Set<TaskStatus> UNFINISHED = Set.of(TaskStatus.ASSIGNED, TaskStatus.PENDING_RESOURCES,
             TaskStatus.IN_PROGRESS, TaskStatus.PENDING_VERIFICATION);
+    private static final Set<TaskStatus> REASSIGNABLE = Set.of(TaskStatus.ASSIGNED, TaskStatus.PENDING_RESOURCES,
+            TaskStatus.IN_PROGRESS);
 
     private final TaskRepository tasks;
     private final EmployeeIdentity employeeIdentity;
@@ -121,6 +125,15 @@ public class TaskService {
                 priority, latitude, longitude, deadline, validatedBy));
     }
 
+    /** Work the city decides itself, such as emptying a bin before anybody complains. */
+    @Transactional
+    public TaskDetailResponse create(CreateTaskRequest request) {
+        Identity admin = currentUser.requireRole(Role.ADMIN);
+        return TaskDetailResponse.from(tasks.saveAndFlush(new Task(null, admin.requireCity(), request.title().trim(),
+                request.description().trim(), request.operationType(), request.priority(), request.latitude(),
+                request.longitude(), request.deadline(), admin.userId())));
+    }
+
     /** MS4 did reserve, although its answer never reached us: the waiting task can go on. */
     @Transactional
     public void confirmResources(Long taskId, List<TaskResource> reserved) {
@@ -133,10 +146,14 @@ public class TaskService {
     // ---------- Assignment, saved after AssignmentService has asked MS2 and MS4 ----------
 
     @Transactional(readOnly = true)
-    public Long requireCityOfAssignable(Long id, TaskStatus expected) {
+    public Assignable requireAssignable(Long id, TaskStatus expected) {
         Task task = getOfMyCity(id);
         requireStatus(task, expected);
-        return task.getCityId();
+        return new Assignable(task.getCityId(), !task.getResources().isEmpty());
+    }
+
+    /** "mayHoldResources": a former assignment chose some, so MS4 may still keep them reserved. */
+    public record Assignable(Long cityId, boolean mayHoldResources) {
     }
 
     @Transactional
@@ -149,7 +166,7 @@ public class TaskService {
         task.plan(startDate, deadline, resources);
         task.changeStatus(reserved ? TaskStatus.ASSIGNED : TaskStatus.PENDING_RESOURCES, administratorId,
                 reserved ? "Employee assigned" : "Employee assigned; resources could not be reserved yet");
-        publish("task.assigned", "TaskAssigned", task, administratorId);
+        publish("task.assigned", "TaskAssigned", task, administratorId, Map.of());
         return save(task);
     }
 
@@ -176,7 +193,7 @@ public class TaskService {
                 requireStatus(task, TaskStatus.ASSIGNED);
                 task.changeStatus(newStatus, userId, "Work started");
                 task.currentAssignment().orElseThrow().setAssignmentStatus(AssignmentStatus.ACCEPTED);
-                publish("task.started", "TaskStarted", task, userId);
+                publish("task.started", "TaskStarted", task, userId, Map.of());
             }
             case PENDING_VERIFICATION -> {
                 requireStatus(task, TaskStatus.IN_PROGRESS);
@@ -199,7 +216,41 @@ public class TaskService {
         return save(task);
     }
 
+    @Transactional
+    public TaskDetailResponse addOperation(Long id, OperationRequest request) {
+        Task task = getAssignedToMe(id);
+        requireStatus(task, TaskStatus.IN_PROGRESS);
+        task.addOperation(request.operationType(), request.quantity(), request.unit().trim(),
+                request.materialsUsed(), request.notes());
+        return save(task);
+    }
+
     // ---------- The administrator's decision ----------
+
+    /** The reserved resources stay with the task, ready for the next employee. */
+    @Transactional
+    public TaskDetailResponse unassign(Long id, String reason) {
+        Task task = getOfMyCity(id);
+        if (!REASSIGNABLE.contains(task.getStatus())) {
+            throw new ConflictException("This task cannot change hands (current: " + task.getStatus() + ")");
+        }
+        task.currentAssignment().orElseThrow().setAssignmentStatus(AssignmentStatus.REASSIGNED);
+        task.changeStatus(TaskStatus.PENDING_ASSIGNMENT, currentUser.requireIdentity().userId(), reason.trim());
+        return save(task);
+    }
+
+    /** MS4 then releases the resources and MS1 tells the citizen. */
+    @Transactional
+    public TaskDetailResponse cancel(Long id, String reason) {
+        Task task = getOfMyCity(id);
+        if (task.getStatus() == TaskStatus.COMPLETED || task.getStatus() == TaskStatus.CANCELLED) {
+            throw new ConflictException("This task is already " + task.getStatus());
+        }
+        String administratorId = currentUser.requireIdentity().userId();
+        task.changeStatus(TaskStatus.CANCELLED, administratorId, reason.trim());
+        publish("task.cancelled", "TaskCancelled", task, administratorId, Map.of("reason", reason.trim()));
+        return save(task);
+    }
 
     @Transactional
     public TaskDetailResponse verify(Long id, VerifyTaskRequest request) {
@@ -210,7 +261,12 @@ public class TaskService {
         if (request.approved()) {
             task.changeStatus(TaskStatus.COMPLETED, administratorId, comment != null ? comment : "Work verified");
             task.currentAssignment().orElseThrow().setAssignmentStatus(AssignmentStatus.COMPLETED);
-            publish("task.completed", "TaskCompleted", task, administratorId);
+            publish("task.completed", "TaskCompleted", task, administratorId, Map.of(
+                    "onTime", !LocalDateTime.now().isAfter(task.getDeadline()),
+                    // For the indicators of MS4
+                    "operations", task.getOperations().stream()
+                            .map(o -> Map.of("operationType", o.getOperationType(), "quantity", o.getQuantity(), "unit", o.getUnit()))
+                            .toList()));
         } else {
             if (comment == null) {
                 throw new BadRequestException("Say what is missing when you send the work back");
@@ -228,15 +284,15 @@ public class TaskService {
         return TaskDetailResponse.from(task);
     }
 
-    private void publish(String routingKey, String eventType, Task task, String changedBy) {
-        Map<String, Object> payload = new HashMap<>();
+    private void publish(String routingKey, String eventType, Task task, String changedBy,
+            Map<String, Object> more) {
+        Map<String, Object> payload = new HashMap<>(more);
         payload.put("taskId", task.getId());
+        // Null for a task the city planned itself
         payload.put("complaintId", task.getComplaintId());
+        payload.put("cityId", task.getCityId());
         payload.put("employeeId", task.currentAssignment().map(TaskAssignment::getEmployeeId).orElse(null));
         payload.put("changedBy", changedBy);
-        if (task.getStatus() == TaskStatus.COMPLETED) {
-            payload.put("onTime", !LocalDateTime.now().isAfter(task.getDeadline()));
-        }
         outbox.add(routingKey, eventType, payload);
     }
 

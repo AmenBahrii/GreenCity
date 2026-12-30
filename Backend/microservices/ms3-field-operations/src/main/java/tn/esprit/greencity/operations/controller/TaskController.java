@@ -26,7 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import tn.esprit.greencity.operations.dto.AssignTaskRequest;
 import tn.esprit.greencity.operations.dto.ChangeStatusRequest;
+import tn.esprit.greencity.operations.dto.CreateTaskRequest;
+import tn.esprit.greencity.operations.dto.OperationRequest;
 import tn.esprit.greencity.operations.dto.PlanResourcesRequest;
+import tn.esprit.greencity.operations.dto.ReasonRequest;
 import tn.esprit.greencity.operations.dto.TaskDetailResponse;
 import tn.esprit.greencity.operations.dto.TaskResponse;
 import tn.esprit.greencity.operations.dto.VerifyTaskRequest;
@@ -69,6 +72,32 @@ public class TaskController {
     @Operation(summary = "Unfinished tasks per employee of the city, used by MS5 (ADMIN)")
     public List<WorkloadResponse> findWorkload() {
         return taskService.findWorkload();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Plan a task without a complaint in the administrator's city (ADMIN)")
+    public TaskDetailResponse create(@Valid @RequestBody CreateTaskRequest request) {
+        return taskService.create(request);
+    }
+
+    @PutMapping("/{id}/unassign")
+    @Operation(summary = "Take the task back from its employee, to give it to somebody else (ADMIN of the city)")
+    public TaskDetailResponse unassign(@PathVariable Long id, @Valid @RequestBody ReasonRequest request) {
+        return taskService.unassign(id, request.reason());
+    }
+
+    @PutMapping("/{id}/cancel")
+    @Operation(summary = "Cancel an unfinished task; its complaint is closed with the reason (ADMIN of the city)")
+    public TaskDetailResponse cancel(@PathVariable Long id, @Valid @RequestBody ReasonRequest request) {
+        return taskService.cancel(id, request.reason());
+    }
+
+    @PostMapping("/{id}/operations")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Record work done, with its quantity (assigned EMPLOYEE, while in progress)")
+    public TaskDetailResponse addOperation(@PathVariable Long id, @Valid @RequestBody OperationRequest request) {
+        return taskService.addOperation(id, request);
     }
 
     @PostMapping("/{id}/assign")

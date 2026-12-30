@@ -14,12 +14,16 @@ public record TaskDetailResponse(
         Long id, Long complaintId, Long cityId, String title, String description, OperationType operationType,
         Priority priority, Double latitude, Double longitude, LocalDateTime startDate, LocalDateTime deadline,
         TaskStatus status, Assignment assignment, List<TaskResource> resources, List<Evidence> evidence,
-        List<History> history) {
+        List<Work> operations, List<History> history) {
 
     public record Assignment(Long employeeId, String assignedBy, LocalDateTime assignedAt, AssignmentStatus status) {
     }
 
     public record Evidence(Long id, Long employeeId, String fileUrl, EvidenceType evidenceType, LocalDateTime uploadedAt) {
+    }
+
+    public record Work(Long id, OperationType operationType, LocalDateTime performedAt, Double quantity, String unit,
+            String materialsUsed, String notes) {
     }
 
     public record History(TaskStatus oldStatus, TaskStatus newStatus, String changedBy, String comment, LocalDateTime changedAt) {
@@ -35,6 +39,10 @@ public record TaskDetailResponse(
                 List.copyOf(task.getResources()),
                 task.getEvidence().stream()
                         .map(e -> new Evidence(e.getId(), e.getEmployeeId(), e.getFileUrl(), e.getEvidenceType(), e.getUploadedAt()))
+                        .toList(),
+                task.getOperations().stream()
+                        .map(o -> new Work(o.getId(), o.getOperationType(), o.getPerformedAt(), o.getQuantity(), o.getUnit(),
+                                o.getMaterialsUsed(), o.getNotes()))
                         .toList(),
                 task.getHistory().stream()
                         .map(h -> new History(h.getOldStatus(), h.getNewStatus(), h.getChangedBy(), h.getComment(), h.getChangedAt()))

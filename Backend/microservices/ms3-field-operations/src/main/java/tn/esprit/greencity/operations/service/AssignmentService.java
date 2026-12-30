@@ -16,6 +16,7 @@ import tn.esprit.greencity.operations.entity.TaskStatus;
 import tn.esprit.greencity.operations.exception.BadRequestException;
 import tn.esprit.greencity.operations.exception.ConflictException;
 import tn.esprit.greencity.operations.exception.ServiceUnavailableException;
+import tn.esprit.greencity.operations.service.TaskService.Assignable;
 
 /** Asks MS2 and MS4 first, outside any database transaction, then lets TaskService save the result. */
 @Service
@@ -37,22 +38,25 @@ public class AssignmentService {
      */
     public TaskDetailResponse assign(Long taskId, AssignTaskRequest request) {
         requirePeriod(request.startDate(), request.deadline());
-        Long cityId = taskService.requireCityOfAssignable(taskId, TaskStatus.PENDING_ASSIGNMENT);
+        Assignable task = taskService.requireAssignable(taskId, TaskStatus.PENDING_ASSIGNMENT);
 
         EmployeeDto employee = hrClient.getEmployee(request.employeeId());
         if (!"ACTIVE".equals(employee.employmentStatus())) {
             throw new ConflictException("This employee is not active: " + employee.employmentStatus());
         }
-        if (!cityId.equals(employee.cityId())) {
+        if (!task.cityId().equals(employee.cityId())) {
             throw new ConflictException("This employee works for another city");
         }
 
         List<TaskResource> resources = toEntities(request.resources());
         boolean reserved = true;
-        try {
-            reserve(taskId, request.startDate(), request.deadline(), resources);
-        } catch (ServiceUnavailableException ex) {
-            reserved = false;
+        if (!resources.isEmpty() || task.mayHoldResources()) {
+            try {
+                resourcesClient.reserve(new ReservationDto(taskId, request.startDate(), request.deadline(), resources));
+            } catch (ServiceUnavailableException ex) {
+                // Nothing to wait for when nothing is needed: old reservations end with the task
+                reserved = resources.isEmpty();
+            }
         }
         return taskService.saveAssignment(
                 taskId, request.employeeId(), request.startDate(), request.deadline(), resources, reserved);
@@ -61,16 +65,16 @@ public class AssignmentService {
     /** For a task waiting in PENDING_RESOURCES. MS4 still down: 503, and the task keeps waiting. */
     public TaskDetailResponse planResources(Long taskId, PlanResourcesRequest request) {
         requirePeriod(request.startDate(), request.deadline());
-        taskService.requireCityOfAssignable(taskId, TaskStatus.PENDING_RESOURCES);
+        taskService.requireAssignable(taskId, TaskStatus.PENDING_RESOURCES);
         List<TaskResource> resources = toEntities(request.resources());
-        reserve(taskId, request.startDate(), request.deadline(), resources);
-        return taskService.saveResources(taskId, request.startDate(), request.deadline(), resources);
-    }
-
-    private void reserve(Long taskId, LocalDateTime start, LocalDateTime end, List<TaskResource> resources) {
-        if (!resources.isEmpty()) {
-            resourcesClient.reserve(new ReservationDto(taskId, start, end, resources));
+        try {
+            resourcesClient.reserve(new ReservationDto(taskId, request.startDate(), request.deadline(), resources));
+        } catch (ServiceUnavailableException ex) {
+            if (!resources.isEmpty()) {
+                throw ex;
+            }
         }
+        return taskService.saveResources(taskId, request.startDate(), request.deadline(), resources);
     }
 
     private static List<TaskResource> toEntities(List<ResourceRequest> requests) {
