@@ -78,6 +78,7 @@ select {
   border: 1px solid var(--gc-primary);
   border-radius: 6px;
   font: inherit;
+  white-space: nowrap;
 }
 
 button,
@@ -242,6 +243,14 @@ main .button {
       border-color: #fff;
     }
   }
+
+  // Name and log-out stay on the first line, the menu goes below
+  @media (max-width: 1000px) {
+    nav {
+      order: 1;
+      width: 100%;
+    }
+  }
 }
 
 .heading,
@@ -265,6 +274,61 @@ main .button {
   select {
     border-color: var(--gc-line);
     background: #fff;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--gc-line);
+
+  a {
+    margin-bottom: -1px;
+    padding: 8px 0;
+    border-bottom: 2px solid transparent;
+    text-decoration: none;
+
+    &.active {
+      border-color: var(--gc-primary);
+      font-weight: 600;
+    }
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  input.count {
+    width: 96px;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  width: 100%;
+}
+
+.meter {
+  white-space: nowrap;
+}
+
+details {
+  margin-top: 24px;
+
+  summary {
+    color: var(--gc-primary);
+    cursor: pointer;
+  }
+
+  .card {
+    margin-top: 12px;
   }
 }
 
@@ -331,6 +395,27 @@ table {
 
   tr:last-child td {
     border-bottom: 0;
+  }
+
+  button:not(.link),
+  .button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+
+  @media (max-width: 1000px) {
+    th,
+    td {
+      padding: 10px;
+    }
+  }
+
+  small {
+    display: block;
+  }
+
+  .nowrap {
+    white-space: nowrap;
   }
 }
 

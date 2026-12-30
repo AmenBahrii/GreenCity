@@ -4,12 +4,14 @@ import { ApiService, errorText } from '../../core/api/api.service';
 import { Equipment, Vehicle } from '../../core/api/models';
 import { BadgeComponent } from '../../shared/badge.component';
 import { LabelPipe } from '../../shared/label.pipe';
+import { TabsComponent } from '../../shared/tabs.component';
 
 @Component({
   selector: 'app-resources',
   standalone: true,
-  imports: [FormsModule, BadgeComponent, LabelPipe],
+  imports: [FormsModule, BadgeComponent, LabelPipe, TabsComponent],
   template: `
+    <app-tabs area="resources" />
     <h1>Resources</h1>
     @if (error()) { <p role="alert">{{ error() }}</p> }
 
@@ -24,7 +26,7 @@ import { LabelPipe } from '../../shared/label.pipe';
             <td>{{ v.type | label }}{{ v.capacity ? ', ' + v.capacity + ' kg' : '' }}</td>
             <td><app-badge [value]="v.status" /></td>
             <td>
-              <select #status [attr.aria-label]="'Status of ' + v.registrationNumber" (change)="changeStatus(v, status.value)">
+              <select #status [attr.aria-label]="'Status of ' + v.registrationNumber" (change)="changeStatus('vehicles', v.id, status.value)">
                 @for (s of statuses; track s) { <option [value]="s" [selected]="s === v.status">{{ s | label }}</option> }
               </select>
             </td>
@@ -35,10 +37,20 @@ import { LabelPipe } from '../../shared/label.pipe';
 
     <h2>Equipment</h2>
     <div class="table"><table>
-      <thead><tr><th>Name</th><th>Category</th><th>Quantity</th><th>Condition</th></tr></thead>
+      <thead><tr><th>Name</th><th>Category</th><th>Quantity</th><th>Status</th><th>Change status</th></tr></thead>
       <tbody>
         @for (e of equipment(); track e.id) {
-          <tr><td>{{ e.name }}</td><td>{{ e.category }}</td><td>{{ e.quantity }}</td><td><app-badge [value]="e.condition" /></td></tr>
+          <tr>
+            <td>{{ e.name }}</td>
+            <td>{{ e.category }}</td>
+            <td>{{ e.quantity }}</td>
+            <td><app-badge [value]="e.condition" /></td>
+            <td>
+              <select #condition [attr.aria-label]="'Status of ' + e.name" (change)="changeStatus('equipment', e.id, condition.value)">
+                @for (s of statuses; track s) { <option [value]="s" [selected]="s === e.condition">{{ s | label }}</option> }
+              </select>
+            </td>
+          </tr>
         }
       </tbody>
     </table></div>
@@ -98,8 +110,8 @@ export class ResourcesComponent {
     });
   }
 
-  changeStatus(vehicle: Vehicle, status: string): Promise<void> {
-    return this.run(() => this.api.patch(`/vehicles/${vehicle.id}/status`, { status }));
+  changeStatus(kind: 'vehicles' | 'equipment', id: number, status: string): Promise<void> {
+    return this.run(() => this.api.patch(`/${kind}/${id}/status`, { status }));
   }
 
   private async run(action: () => Promise<unknown>): Promise<void> {

@@ -1,16 +1,17 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, errorText } from '../../core/api/api.service';
 import { CATEGORIES, ComplaintDetail } from '../../core/api/models';
 import { LabelPipe } from '../../shared/label.pipe';
 
+/** Also edits a complaint, as long as nobody has looked at it; its photos are managed on its page. */
 @Component({
   selector: 'app-new-complaint',
   standalone: true,
   imports: [FormsModule, LabelPipe],
   template: `
-    <h1>Report a problem</h1>
+    <h1>{{ id ? 'Edit your complaint' : 'Report a problem' }}</h1>
     <form class="card" #form="ngForm" (ngSubmit)="send()">
       <label>What is it?
         <select name="category" [(ngModel)]="category" required>
@@ -33,11 +34,13 @@ import { LabelPipe } from '../../shared/label.pipe';
           </label>
         </div>
       </fieldset>
-      <label>Photos (JPEG, PNG or PDF, 5 MB each)
-        <input #photos type="file" accept="image/jpeg,image/png,application/pdf" multiple
-          (change)="files = photos.files" />
-      </label>
-      <button type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Sending…' : 'Send' }}</button>
+      @if (!id) {
+        <label>Photos (JPEG, PNG or PDF, 5 MB each)
+          <input #photos type="file" accept="image/jpeg,image/png,application/pdf" multiple
+            (change)="files = photos.files" />
+        </label>
+      }
+      <button type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Sending…' : id ? 'Save' : 'Send' }}</button>
       @if (error()) { <p role="alert">{{ error() }}</p> }
     </form>
   `,
@@ -45,6 +48,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 export class NewComplaintComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
   readonly categories = CATEGORIES;
   readonly busy = signal(false);
   readonly error = signal('');
@@ -55,6 +59,20 @@ export class NewComplaintComponent {
   latitude: number | null = null;
   longitude: number | null = null;
   files: FileList | null = null;
+
+  private priority: string | null = null;
+
+  constructor() {
+    if (this.id) {
+      this.api.get<ComplaintDetail>(`/complaints/${this.id}`).then(
+        (c) => {
+          ({ category: this.category, title: this.title, description: this.description, latitude: this.latitude,
+            longitude: this.longitude, priority: this.priority } = c);
+        },
+        (error) => this.error.set(errorText(error)),
+      );
+    }
+  }
 
   locate(): void {
     navigator.geolocation.getCurrentPosition(
@@ -70,10 +88,16 @@ export class NewComplaintComponent {
   async send(): Promise<void> {
     this.busy.set(true);
     try {
-      const { id } = await this.api.post<ComplaintDetail>('/complaints', {
+      const complaint = {
         category: this.category, title: this.title, description: this.description,
         latitude: this.latitude, longitude: this.longitude,
-      });
+      };
+      if (this.id) {
+        await this.api.put(`/complaints/${this.id}`, { ...complaint, priority: this.priority });
+        await this.router.navigate(['/complaints', this.id]);
+        return;
+      }
+      const { id } = await this.api.post<ComplaintDetail>('/complaints', complaint);
       let failed = '';
       for (const file of Array.from(this.files ?? [])) {
         try {

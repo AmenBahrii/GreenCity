@@ -42,6 +42,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
       @if (canEdit()) {
         <div class="actions">
+          <a class="button secondary" [routerLink]="['/complaints', c.id, 'edit']">Edit</a>
           <label class="button secondary">Add a photo
             <input #photo class="hidden" type="file" accept="image/jpeg,image/png,application/pdf"
               (change)="addPhoto(photo)" />
@@ -50,6 +51,12 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
       }
 
+      @if (isAdmin && c.status === 'SUBMITTED') {
+        <div class="actions">
+          <button type="button" class="secondary" [disabled]="busy()" (click)="review()">Start the review</button>
+        </div>
+        <small>Optional. It tells the citizen that you are looking at it, and they can no longer change it.</small>
+      }
       @if (isAdmin && (c.status === 'SUBMITTED' || c.status === 'UNDER_REVIEW')) {
         <div class="columns">
           <form class="card" (ngSubmit)="validate()">
@@ -121,6 +128,12 @@ export class ComplaintDetailComponent {
         await this.api.delete(this.path);
         await this.router.navigate(['/complaints']);
       }
+    });
+  }
+
+  review(): Promise<void> {
+    return this.run(async () => {
+      this.complaint.set(await this.api.put<ComplaintDetail>(`${this.path}/review`, {}));
     });
   }
 

@@ -32,6 +32,8 @@ import {
                 <small>{{ c.explanation }}</small></span>
             </label>
           }
+        } @else if (!task().complaintId) {
+          <p>Suggestions exist only for complaints, so choose somebody yourself.</p>
         } @else if (suggestionsError()) {
           <p role="status">No suggestions: {{ suggestionsError() }} You can still choose somebody yourself.</p>
           <button type="button" class="secondary" [disabled]="busy()" (click)="suggest()">Ask for suggestions again</button>
@@ -64,8 +66,8 @@ import {
         @for (v of vehicles(); track v.id) {
           <label class="choice">
             <input type="checkbox" [name]="'v' + v.id" [(ngModel)]="chosenVehicles[v.id]"
-              [disabled]="!v.freeForPeriod && !chosenVehicles[v.id]" />
-            <span>{{ v.brand }} {{ v.model }} ({{ v.registrationNumber }}){{ v.freeForPeriod ? '' : ', not free' }}</span>
+              [disabled]="!v.freeForPeriod && !held(v)" />
+            <span>{{ v.brand }} {{ v.model }} ({{ v.registrationNumber }}){{ held(v) ? ', chosen for this task' : v.freeForPeriod ? '' : ', not free' }}</span>
           </label>
         }
         @for (e of equipment(); track e.id) {
@@ -124,8 +126,15 @@ export class AssignTaskComponent implements OnInit {
     void this.loadResources();
     if (!this.waiting) {
       void this.loadEmployees();
-      void this.loadRecommendation();
+      if (task.complaintId) {
+        void this.loadRecommendation();
+      }
     }
+  }
+
+  /** Chosen for a former employee, or while the resources service was down. */
+  held(vehicle: Vehicle): boolean {
+    return this.task().resources.some((r) => r.resourceType === 'VEHICLE' && r.resourceId === vehicle.id);
   }
 
   needsReason(): boolean {

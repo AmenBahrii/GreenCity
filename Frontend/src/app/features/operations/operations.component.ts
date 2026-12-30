@@ -14,7 +14,10 @@ import { PagerComponent } from '../../shared/pager.component';
   standalone: true,
   imports: [RouterLink, DatePipe, BadgeComponent, LabelPipe, PagerComponent],
   template: `
-    <h1>{{ isAdmin ? 'Tasks' : 'My tasks' }}</h1>
+    <div class="heading">
+      <h1>{{ isAdmin ? 'Tasks' : 'My tasks' }}</h1>
+      @if (isAdmin) { <a class="button" routerLink="/operations/new">Plan a task</a> }
+    </div>
     <label class="filter">Status
       <select #status (change)="filter(status.value)">
         <option value="">All</option>

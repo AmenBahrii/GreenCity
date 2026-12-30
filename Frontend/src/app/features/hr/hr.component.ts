@@ -5,6 +5,7 @@ import { Employee, Specialty } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { BadgeComponent } from '../../shared/badge.component';
 import { LabelPipe } from '../../shared/label.pipe';
+import { TabsComponent } from '../../shared/tabs.component';
 import { EmployeeCardComponent } from './employee-card.component';
 
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
@@ -13,8 +14,9 @@ const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'
 @Component({
   selector: 'app-hr',
   standalone: true,
-  imports: [FormsModule, BadgeComponent, LabelPipe, EmployeeCardComponent],
+  imports: [FormsModule, BadgeComponent, LabelPipe, EmployeeCardComponent, TabsComponent],
   template: `
+    <app-tabs area="hr" [first]="isAdmin ? '' : 'My record'" />
     <h1>{{ isAdmin ? 'Employees' : 'My record' }}</h1>
     @if (error()) { <p role="alert">{{ error() }}</p> }
 
