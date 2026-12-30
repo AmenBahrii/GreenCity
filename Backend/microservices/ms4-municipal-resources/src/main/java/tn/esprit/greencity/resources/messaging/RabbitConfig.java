@@ -22,7 +22,7 @@ public class RabbitConfig {
     public static final String QUEUE = "ms4.events";
 
     private static final String DEAD_LETTER_EXCHANGE = "greencity.events.dlx";
-    private static final List<String> ROUTING_KEYS = List.of("task.completed");
+    private static final List<String> ROUTING_KEYS = List.of("task.completed", "task.cancelled");
 
     @Bean
     Declarables topology() {

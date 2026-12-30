@@ -29,6 +29,7 @@ public class ReservationService {
     private final ReservationRepository reservations;
     private final VehicleRepository vehicles;
     private final EquipmentRepository equipment;
+    private final TaskAccess taskAccess;
     private final Outbox outbox;
     private final CurrentUser currentUser;
 
@@ -36,21 +37,22 @@ public class ReservationService {
             ReservationRepository reservations,
             VehicleRepository vehicles,
             EquipmentRepository equipment,
+            TaskAccess taskAccess,
             Outbox outbox,
             CurrentUser currentUser) {
         this.reservations = reservations;
         this.vehicles = vehicles;
         this.equipment = equipment;
+        this.taskAccess = taskAccess;
         this.outbox = outbox;
         this.currentUser = currentUser;
     }
 
-    @Transactional(readOnly = true)
     public List<ReservationResponse> findByTask(Long taskId) {
-        Long cityId = currentUser.requireRole(Role.ADMIN).requireCity();
+        Long cityId = taskAccess.requireCity(taskId);
         return reservations.findByTaskIdAndStatus(taskId, ReservationStatus.CONFIRMED).stream()
                 .filter(reservation -> cityId.equals(cityOf(reservation)))
-                .map(ReservationResponse::from)
+                .map(reservation -> ReservationResponse.from(reservation, labelOf(reservation)))
                 .toList();
     }
 
@@ -90,7 +92,7 @@ public class ReservationService {
         reservation.close(ReservationStatus.CANCELLED);
     }
 
-    /** Called when MS3 announces that the task is completed. */
+    /** Called when MS3 announces that the task is completed or cancelled. */
     @Transactional
     public void releaseTask(Long taskId) {
         reservations.findByTaskIdAndStatus(taskId, ReservationStatus.CONFIRMED)
@@ -107,8 +109,9 @@ public class ReservationService {
                     .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + item.resourceId()));
             check(request, item, tool.getCityId(), tool.getCondition(), tool.getQuantity(), tool.getName());
         }
-        return ReservationResponse.from(reservations.saveAndFlush(new ResourceReservation(request.taskId(),
-                item.resourceType(), item.resourceId(), item.quantity(), request.startDate(), request.endDate())));
+        ResourceReservation reservation = reservations.saveAndFlush(new ResourceReservation(request.taskId(),
+                item.resourceType(), item.resourceId(), item.quantity(), request.startDate(), request.endDate()));
+        return ReservationResponse.from(reservation, labelOf(reservation));
     }
 
     private void check(ReservationRequest request, ReservationRequest.Item item,
@@ -122,6 +125,14 @@ public class ReservationService {
         if (taken + item.quantity() > owned) {
             throw new ConflictException(label + " is already reserved for this period");
         }
+    }
+
+    private String labelOf(ResourceReservation reservation) {
+        Long id = reservation.getResourceId();
+        return reservation.getResourceType() == ResourceType.VEHICLE
+                ? vehicles.findById(id)
+                        .map(v -> v.getBrand() + " " + v.getModel() + " (" + v.getRegistrationNumber() + ")").orElse(null)
+                : equipment.findById(id).map(Equipment::getName).orElse(null);
     }
 
     private Long cityOf(ResourceReservation reservation) {

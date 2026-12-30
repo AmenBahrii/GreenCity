@@ -86,6 +86,16 @@ public class FleetService {
                 request.category().trim(), request.quantity(), myCity())), null);
     }
 
+    @Transactional
+    public EquipmentResponse changeEquipmentStatus(Long id, ResourceStatus status) {
+        currentUser.requireRole(Role.ADMIN);
+        Equipment item = equipment.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + id));
+        currentUser.requireAdminOf(item.getCityId());
+        item.setCondition(status);
+        return EquipmentResponse.from(item, null);
+    }
+
     private Long myCity() {
         return currentUser.requireRole(Role.ADMIN).requireCity();
     }

@@ -30,7 +30,7 @@ public class ReservationController {
     }
 
     @GetMapping
-    @Operation(summary = "List the confirmed reservations of a task (ADMIN)")
+    @Operation(summary = "List the confirmed reservations of a task (ADMIN, or the EMPLOYEE it is assigned to)")
     public List<ReservationResponse> findByTask(@RequestParam Long taskId) {
         return reservationService.findByTask(taskId);
     }

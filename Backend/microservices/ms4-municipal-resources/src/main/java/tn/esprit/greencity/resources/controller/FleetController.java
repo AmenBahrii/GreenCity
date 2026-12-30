@@ -69,4 +69,10 @@ public class FleetController {
     public EquipmentResponse createEquipment(@Valid @RequestBody EquipmentRequest request) {
         return fleetService.createEquipment(request);
     }
+
+    @PatchMapping("/equipment/{id}/status")
+    @Operation(summary = "Change the status of equipment (ADMIN of the city)")
+    public EquipmentResponse changeEquipmentStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
+        return fleetService.changeEquipmentStatus(id, request.status());
+    }
 }
