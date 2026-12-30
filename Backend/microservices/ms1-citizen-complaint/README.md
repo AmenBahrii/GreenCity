@@ -9,7 +9,7 @@
 Citizens report problems with photos; the city's administrator validates or rejects them.
 - **Calls:** MS5 for the top 3 employees when validating. If MS5 is down, validation still succeeds with `recommendationFallback: true`.
 - **Sends:** `ComplaintValidated`.
-- **Receives:** `TaskAssigned`, `TaskStarted`, `TaskCompleted`, which move the complaint to `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`.
+- **Receives:** `TaskAssigned`, `TaskStarted`, `TaskCompleted`, which move the complaint to `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, and `TaskCancelled`, which closes it as `REJECTED` with the reason.
 - **Files:** JPEG, PNG or PDF up to 5 MB, stored in `uploads/` (a Docker volume in the full stack).
 
 ## Run Locally (start the Docker databases first)

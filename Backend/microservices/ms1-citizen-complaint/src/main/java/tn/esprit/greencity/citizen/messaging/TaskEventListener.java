@@ -34,15 +34,25 @@ public class TaskEventListener {
         if (processedEvents.existsById(event.eventId())) {
             return;
         }
+        // A task the city planned itself has no complaint
+        if (event.payload().path("complaintId").isNumber()) {
+            follow(event);
+        }
+        processedEvents.save(new ProcessedEvent(event.eventId()));
+    }
+
+    private void follow(DomainEvent event) {
         switch (event.eventType()) {
             case "TaskAssigned" -> advance(event.payload(), ComplaintStatus.ASSIGNED, "An employee was assigned");
             case "TaskStarted" -> advance(event.payload(), ComplaintStatus.IN_PROGRESS, "The work has started");
             case "TaskCompleted" -> advance(event.payload(), ComplaintStatus.RESOLVED, "The work is done and verified");
+            case "TaskCancelled" -> complaintService.closeUnresolved(event.payload().required("complaintId").asLong(),
+                    event.payload().required("changedBy").asText(),
+                    "The work was cancelled: " + event.payload().required("reason").asText());
             default -> {
                 // Not for this service
             }
         }
-        processedEvents.save(new ProcessedEvent(event.eventId()));
     }
 
     private void advance(JsonNode task, ComplaintStatus status, String comment) {

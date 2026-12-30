@@ -126,6 +126,21 @@ public class ComplaintController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{id}/review")
+    @Operation(
+            summary = "Start the review of a complaint (ADMIN of the city)",
+            description = "Allowed only from SUBMITTED. Optional: a complaint can also be validated or rejected directly.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Complaint under review"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token"),
+            @ApiResponse(responseCode = "403", description = "ADMIN role required"),
+            @ApiResponse(responseCode = "404", description = "Complaint not found"),
+            @ApiResponse(responseCode = "409", description = "Complaint status is not SUBMITTED")
+    })
+    public ResponseEntity<ComplaintDetailResponse> startReview(@PathVariable Long id) {
+        return ResponseEntity.ok(complaintService.startReview(id));
+    }
+
     @PutMapping("/{id}/validate")
     @Operation(
             summary = "Validate a complaint (ADMIN of the city)",

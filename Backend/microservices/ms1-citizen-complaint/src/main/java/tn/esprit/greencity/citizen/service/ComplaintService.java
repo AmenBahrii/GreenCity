@@ -205,6 +205,34 @@ public class ComplaintService {
         return ComplaintDetailResponse.from(complaintRepository.save(complaint));
     }
 
+    /** Tells the citizen that somebody is looking at the complaint, which can no longer be edited from then on. */
+    @Transactional
+    public ComplaintDetailResponse startReview(Long id) {
+        String adminId = currentUser.requireRole(Role.ADMIN).userId();
+        Complaint complaint = getComplaintOrThrow(id);
+        currentUser.requireAdminOf(complaint.getCity().getId());
+        if (complaint.getStatus() != ComplaintStatus.SUBMITTED) {
+            throw new ConflictException("Only a SUBMITTED complaint can be taken for review (current: "
+                    + complaint.getStatus() + ")");
+        }
+        complaint.setStatus(ComplaintStatus.UNDER_REVIEW);
+        complaint.addStatusHistory(
+                ComplaintStatus.SUBMITTED, ComplaintStatus.UNDER_REVIEW, adminId, "Under review", LocalDateTime.now());
+        return ComplaintDetailResponse.from(complaintRepository.saveAndFlush(complaint));
+    }
+
+    /** The task was cancelled in MS3: the complaint ends as REJECTED, with the reason. */
+    @Transactional
+    public void closeUnresolved(Long id, String changedBy, String comment) {
+        Complaint complaint = getComplaintOrThrow(id);
+        ComplaintStatus oldStatus = complaint.getStatus();
+        if (oldStatus == ComplaintStatus.REJECTED || oldStatus == ComplaintStatus.RESOLVED) {
+            return;
+        }
+        complaint.setStatus(ComplaintStatus.REJECTED);
+        complaint.addStatusHistory(oldStatus, ComplaintStatus.REJECTED, changedBy, comment, LocalDateTime.now());
+    }
+
     /** Follows the task in MS3. Events may arrive late, so the status never goes backwards. */
     @Transactional
     public void advance(Long id, ComplaintStatus newStatus, String changedBy, String comment) {

@@ -181,4 +181,34 @@ class ComplaintFlowTest {
 
         assertThat(history.count()).isEqualTo(4);
     }
+
+    @Test
+    void reviewIsOptionalAndHappensOnce() throws Exception {
+        mockMvc.perform(put("/api/v1/complaints/{id}/review", complaintId).with(admin("admin-2", cityId + 1)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/v1/complaints/{id}/review", complaintId).with(admin("admin-1", cityId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UNDER_REVIEW"));
+        mockMvc.perform(put("/api/v1/complaints/{id}/review", complaintId).with(admin("admin-1", cityId)))
+                .andExpect(status().isConflict());
+        validate().andExpect(status().isOk());
+    }
+
+    @Test
+    void cancelledTaskClosesTheComplaintWithTheReason() throws Exception {
+        validate().andExpect(status().isOk());
+        DomainEvent event = new DomainEvent("cancel-" + complaintId, "TaskCancelled", Instant.now(), objectMapper.valueToTree(
+                Map.of("complaintId", complaintId, "changedBy", "admin-1", "reason", "Private land")));
+        listener.receive(new Message(objectMapper.writeValueAsString(event).getBytes(StandardCharsets.UTF_8)));
+        expectStatus(ComplaintStatus.REJECTED);
+        receive("late-" + complaintId, "TaskAssigned");
+        expectStatus(ComplaintStatus.REJECTED);
+        assertThat(history.findAll()).anyMatch(h -> "The work was cancelled: Private land".equals(h.getComment()));
+    }
+
+    @Test
+    void taskWithoutComplaintIsIgnored() throws Exception {
+        listener.receive(new Message(("{\"eventId\":\"none-%d\",\"eventType\":\"TaskAssigned\",\"occurredAt\":\"2027-01-01T00:00:00Z\","
+                + "\"payload\":{\"complaintId\":null,\"changedBy\":\"a\"}}").formatted(complaintId).getBytes(StandardCharsets.UTF_8)));
+        expectStatus(ComplaintStatus.SUBMITTED);
+    }
 }
