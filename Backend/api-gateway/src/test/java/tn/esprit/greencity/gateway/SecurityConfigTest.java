@@ -51,6 +51,8 @@ class SecurityConfigTest {
             "GET, /api/v1/tasks, CITIZEN, 403",
             "GET, /api/v1/tasks, EMPLOYEE, 503",
             "GET, /api/v1/maintenance, ADMIN, 503",
+            "GET, /api/v1/overtime, CITIZEN, 403",
+            "GET, /api/v1/overtime, EMPLOYEE, 503",
             "POST, /api/v1/recommendations/employees, EMPLOYEE, 403",
             "POST, /api/v1/recommendations/employees, ADMIN, 503",
             // A staff account that also holds the default CITIZEN role counts as staff only

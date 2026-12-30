@@ -47,7 +47,7 @@ public class SecurityConfig {
                         .pathMatchers(api("citizens")).hasRole(CITIZEN)
                         .pathMatchers(api("complaints")).hasAnyRole(CITIZEN, ADMIN)
                         .pathMatchers(api("recommendations", "models")).hasRole(ADMIN)
-                        .pathMatchers(api("employees", "leaves", "specialties", "tasks", "vehicles", "bins",
+                        .pathMatchers(api("employees", "leaves", "overtime", "specialties", "tasks", "vehicles", "bins",
                                 "equipment", "stock", "reservations", "indicators", "maintenance"))
                                 .hasAnyRole(EMPLOYEE, ADMIN)
                         .anyExchange().denyAll())

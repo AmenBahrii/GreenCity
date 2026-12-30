@@ -22,7 +22,7 @@ spring:
         - id: ms2-human-resources
           uri: lb://MS2-HUMAN-RESOURCES
           predicates:
-            - Path=/api/v1/employees/**,/api/v1/leaves/**,/api/v1/specialties/**
+            - Path=/api/v1/employees/**,/api/v1/leaves/**,/api/v1/overtime/**,/api/v1/specialties/**
         - id: ms3-field-operations
           uri: lb://MS3-FIELD-OPERATIONS
           predicates:
