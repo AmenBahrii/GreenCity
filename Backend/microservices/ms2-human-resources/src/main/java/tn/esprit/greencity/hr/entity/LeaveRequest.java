@@ -57,11 +57,35 @@ public class LeaveRequest {
         this.approvedBy = administratorId;
     }
 
+    public void cancel() {
+        this.status = LeaveStatus.CANCELLED;
+    }
+
     public boolean covers(LocalDate date) {
         return !date.isBefore(startDate) && !date.isAfter(endDate);
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public Employee getEmployee() {
         return employee;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public LeaveStatus getStatus() {
+        return status;
     }
 }

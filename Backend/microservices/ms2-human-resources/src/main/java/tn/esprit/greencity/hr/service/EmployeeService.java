@@ -40,6 +40,7 @@ public class EmployeeService {
     private final SpecialtyRepository specialties;
     private final LeaveRequestRepository leaves;
     private final OvertimeRecordRepository overtime;
+    private final EmployeeAccess access;
     private final CurrentUser currentUser;
 
     public EmployeeService(
@@ -47,11 +48,13 @@ public class EmployeeService {
             SpecialtyRepository specialties,
             LeaveRequestRepository leaves,
             OvertimeRecordRepository overtime,
+            EmployeeAccess access,
             CurrentUser currentUser) {
         this.employees = employees;
         this.specialties = specialties;
         this.leaves = leaves;
         this.overtime = overtime;
+        this.access = access;
         this.currentUser = currentUser;
     }
 
@@ -65,21 +68,12 @@ public class EmployeeService {
 
     @Transactional(readOnly = true)
     public EmployeeResponse findById(Long id) {
-        return EmployeeResponse.from(getOfMyCity(id));
+        return EmployeeResponse.from(access.requireOfMyCity(id));
     }
 
-    /** On the first sign-in, links the account to the employee registered with the same verified email. */
     @Transactional
     public EmployeeResponse findMe() {
-        String userId = currentUser.requireRole(Role.EMPLOYEE).userId();
-        Employee employee = employees.findByKeycloakUserId(userId)
-                .or(() -> currentUser.verifiedEmail()
-                        .flatMap(employees::findByEmailIgnoreCase)
-                        .filter(found -> found.getKeycloakUserId() == null))
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "No employee is registered for this account. Ask your administrator"));
-        employee.setKeycloakUserId(userId);
-        return EmployeeResponse.from(employee);
+        return EmployeeResponse.from(access.requireMe());
     }
 
     @Transactional
@@ -95,14 +89,14 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse changeStatus(Long id, EmploymentStatus status) {
-        Employee employee = getOfMyCity(id);
+        Employee employee = access.requireOfMyCity(id);
         employee.setEmploymentStatus(status);
         return EmployeeResponse.from(employee);
     }
 
     @Transactional
     public EmployeeResponse addSpecialty(Long id, EmployeeSpecialtyRequest request) {
-        Employee employee = getOfMyCity(id);
+        Employee employee = access.requireOfMyCity(id);
         Specialty specialty = specialties.findById(request.specialtyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Specialty not found with id: " + request.specialtyId()));
         if (employee.getSpecialties().stream().anyMatch(s -> s.getSpecialty().getId().equals(specialty.getId()))) {
@@ -114,7 +108,7 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse addSchedule(Long id, WorkScheduleRequest request) {
-        Employee employee = getOfMyCity(id);
+        Employee employee = access.requireOfMyCity(id);
         if (!request.endTime().isAfter(request.startTime())) {
             throw new BadRequestException("The end time must be after the start time");
         }
@@ -159,13 +153,5 @@ public class EmployeeService {
                 .filter(day -> employee.worksOn(day.getDayOfWeek()))
                 .filter(day -> leaves.stream().noneMatch(leave -> leave.covers(day)))
                 .findFirst();
-    }
-
-    private Employee getOfMyCity(Long id) {
-        currentUser.requireRole(Role.ADMIN);
-        Employee employee = employees.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));
-        currentUser.requireAdminOf(employee.getCityId());
-        return employee;
     }
 }

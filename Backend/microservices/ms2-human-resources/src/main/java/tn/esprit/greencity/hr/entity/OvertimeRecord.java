@@ -46,6 +46,26 @@ public class OvertimeRecord {
         this.approved = approved;
     }
 
+    public void approve() {
+        this.approved = true;
+    }
+
+    public boolean isApproved() {
+        return approved;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
     public Employee getEmployee() {
         return employee;
     }

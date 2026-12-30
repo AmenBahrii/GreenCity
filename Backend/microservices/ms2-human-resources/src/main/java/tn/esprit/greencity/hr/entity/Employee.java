@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Entity
 @Table(name = "employees")
@@ -80,8 +81,16 @@ public class Employee {
         schedules.add(new WorkSchedule(this, day, start, end, breakMinutes));
     }
 
+    public Optional<WorkSchedule> scheduleOn(DayOfWeek day) {
+        return schedules.stream().filter(schedule -> schedule.getWorkingDay() == day).findFirst();
+    }
+
     public boolean worksOn(DayOfWeek day) {
-        return schedules.stream().anyMatch(schedule -> schedule.getWorkingDay() == day);
+        return scheduleOn(day).isPresent();
+    }
+
+    public String fullName() {
+        return firstName + " " + lastName;
     }
 
     public Long getId() {
