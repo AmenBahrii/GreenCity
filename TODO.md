@@ -89,7 +89,7 @@ This checklist maps every requirement from the **AWD Required Deliverables** and
 - [x] Report with photos → validate → top 3 → assign → reserve → start → evidence → verify → resolved, with screens for the 3 roles
 - [x] RabbitMQ events with outbox, dead letter queues and repeat-safe consumers
 - [x] Tested with MS2, MS3, MS4, MS5 and RabbitMQ unavailable one at a time
-- [ ] Rest of the class diagram: attendance, leave, stock, bins, maintenance, indicators, operation records
+- [x] Rest of the class diagram: attendance, leave, stock, bins, maintenance, indicators, operation records, with screens
 - [ ] Update the `.tex`/`.pdf` technical document, class and use case diagrams, and slides to the finished code
 
 ---

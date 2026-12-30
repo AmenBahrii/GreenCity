@@ -109,6 +109,8 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | `POST` | `/api/v1/complaints` | Citizen submits complaint | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
 | `GET` | `/api/v1/complaints` | List/filter complaints (`cityId`, `status`) | `200 OK`, `401 Unauthorized` |
 | `GET` | `/api/v1/complaints/{id}` | Get complaint details & history | `200 OK`, `404 Not Found` |
+| `PUT` / `DELETE` | `/api/v1/complaints/{id}` | Citizen edits or deletes a complaint nobody has looked at yet | `200 OK`, `204 No Content`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/v1/complaints/{id}/review` | Admin starts the review (optional) | `200 OK`, `403`, `404`, `409` |
 | `PUT` | `/api/v1/complaints/{id}/validate` | Admin validates & triggers MS5 recommendation | `200 OK`, `400`, `403 Forbidden`, `404`, `409 Conflict` |
 | `PUT` | `/api/v1/complaints/{id}/reject` | Admin rejects complaint with reason | `200 OK`, `400`, `403 Forbidden`, `404`, `409 Conflict` |
 | `POST` | `/api/v1/complaints/{id}/attachments` | Upload a photo or PDF (multipart, 5 MB at most) | `201 Created`, `400`, `404 Not Found`, `413 Payload Too Large` |
@@ -129,8 +131,11 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | `GET` | `/api/v1/employees/availability` | Compute available employees (`cityId`, `specialty`, `date`) | `200 OK`, `400 Bad Request` |
 | `POST` | `/api/v1/employees/{id}/specialties` | Link specialty & certification | `201 Created`, `400`, `404`, `409` |
 | `POST` | `/api/v1/employees/{id}/schedules` | Define `WorkSchedule` entries | `201 Created`, `400`, `404` |
-| `POST` | `/api/v1/employees/{id}/attendance/check-in` | Record daily check-in (`check-out` analogous) | `200 OK`, `400`, `404`, `409` |
-| `POST`/`PUT` | `/api/v1/leaves` & `/api/v1/leaves/{id}/decision` | Submit / approve or reject leave | `201 Created`, `200 OK`, `400`, `403`, `404`, `409` |
+| `GET` | `/api/v1/employees/attendance` & `/api/v1/employees/{id}/attendance` | The city's attendance for a day / one employee's | `200 OK`, `403`, `404` |
+| `POST` | `/api/v1/employees/{id}/attendance/check-in` & `/check-out` | The employee arrives or leaves. Late arrivals and overtime are worked out from the schedule | `200 OK`, `403`, `404`, `409` |
+| `GET`/`POST` | `/api/v1/leaves` | List or ask for leave | `200 OK`, `201 Created`, `400`, `403`, `409` |
+| `PUT` | `/api/v1/leaves/{id}/decision` & `/cancel` | Admin approves or rejects / employee cancels | `200 OK`, `400`, `403`, `404`, `409` |
+| `GET`/`PUT` | `/api/v1/overtime` & `/api/v1/overtime/{id}/decision` | List overtime / approve or refuse it | `200 OK`, `400`, `403`, `404`, `409` |
 
 ### 6.3 MS3 — Field Operations & Maintenance (`:8083`, `/api/v1`)
 **Enums:** `OperationType` (`TREE_CARE, WASTE_COLLECTION, BIN_MAINTENANCE, ROAD_REPAIR, STREET_CLEANING, GENERAL_MAINTENANCE`), `TaskStatus` (`PENDING_ASSIGNMENT, ASSIGNED, PENDING_RESOURCES, IN_PROGRESS, PENDING_VERIFICATION, COMPLETED, CANCELLED`), `AssignmentStatus` (`ASSIGNED, ACCEPTED, COMPLETED, REASSIGNED`), `EvidenceType` (`BEFORE_PHOTO, AFTER_PHOTO, DOCUMENT`)
@@ -146,6 +151,8 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | `POST` | `/api/v1/tasks/{id}/evidence` | Upload a before/after photo or PDF (multipart, 5 MB at most) | `201 Created`, `400`, `404`, `413` |
 | `GET` | `/api/v1/tasks/{id}/files/{name}` | Read an evidence file | `200 OK`, `403`, `404` |
 | `POST` | `/api/v1/tasks/{id}/operations` | Log `OperationRecord` (quantity, unit, materials) | `201 Created`, `400`, `404` |
+| `PUT` | `/api/v1/tasks/{id}/unassign` | Admin takes the task back to give it to somebody else, with a reason | `200 OK`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/v1/tasks/{id}/cancel` | Admin cancels with a reason & emits `TaskCancelled` | `200 OK`, `400`, `403`, `404`, `409` |
 | `PUT` | `/api/v1/tasks/{id}/verify` | Admin verifies work & emits `TaskCompleted` | `200 OK`, `403`, `404`, `409` |
 
 ### 6.4 MS4 — Municipal Resources & Environmental Monitoring (`:8084`, `/api/v1`)
@@ -155,11 +162,13 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 |---|---|---|---|
 | `GET`/`POST` | `/api/v1/vehicles` & `PATCH /api/v1/vehicles/{id}/status` | Manage fleet vehicles & availability | `200 OK`, `201 Created`, `400`, `404` |
 | `GET`/`POST` | `/api/v1/bins` & `PATCH /api/v1/bins/{id}/telemetry` | Track municipal bins & fill levels | `200 OK`, `201 Created`, `400`, `404` |
-| `GET`/`POST` | `/api/v1/equipment` & `/api/v1/stock` | Manage tools & inventory stock | `200 OK`, `201 Created`, `400` |
-| `POST` | `/api/v1/stock/{id}/movements` | Record stock IN/OUT movement for a task | `201 Created`, `400`, `404`, `409 Conflict` |
+| `GET`/`POST` | `/api/v1/equipment` & `PATCH /api/v1/equipment/{id}/status` | Manage tools | `200 OK`, `201 Created`, `400`, `404` |
+| `GET`/`POST` | `/api/v1/stock` | List stock (low items marked) or add an item | `200 OK`, `201 Created`, `400`, `403` |
+| `GET`/`POST` | `/api/v1/stock/{id}/movements` | List movements / record IN or OUT. An employee takes stock only for their own task in progress | `200 OK`, `201 Created`, `400`, `403`, `404`, `409 Conflict`, `503 Service Unavailable` |
 | `POST` | `/api/v1/reservations` | Reserve vehicle/equipment with overlap check | `201 Created`, `400`, `404`, `409 Conflict` |
 | `DELETE` | `/api/v1/reservations/{id}` | Release/cancel reservation | `204 No Content`, `404 Not Found` |
-| `GET`/`POST` | `/api/v1/maintenance` & `GET /api/v1/indicators` | Maintenance logs & environmental KPIs | `200 OK`, `201 Created`, `400`, `404` |
+| `GET`/`POST` | `/api/v1/maintenance` & `PATCH /api/v1/maintenance/{id}` | Plan, start, complete or cancel maintenance | `200 OK`, `201 Created`, `400`, `403`, `404`, `409` |
+| `GET` | `/api/v1/indicators` | The city's monthly indicators, counted from finished tasks and bins | `200 OK`, `403` |
 
 ### 6.5 MS5 — Shared AI & Intelligent Recommendation (`:8085`, `/api/v1`)
 **MongoDB Collections:** `recommendation_requests`, `recommendations`, `recommendation_feedback`, `model_versions`
@@ -168,9 +177,10 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 |---|---|---|---|
 | `GET` | `/hello` & `/health` | Service liveness & dependency status | `200 OK` |
 | `POST` | `/api/v1/recommendations/employees` | Compute Top-3 employee ranking + explanations | `200 OK`, `422 Unprocessable Entity`, `503 Service Unavailable` |
+| `GET` | `/api/v1/recommendations` | The city's last 50 recommendations, with choice and result | `200 OK`, `403` |
 | `GET` | `/api/v1/recommendations/{complaint_id}` | Fetch saved recommendation & scores | `200 OK`, `404 Not Found` |
 | `POST` | `/api/v1/recommendations/{id}/feedback` | Record admin selection / override reason | `201 Created`, `400`, `404` |
-| `GET` | `/api/v1/models` | List AI model versions & active algorithm | `200 OK` |
+| `GET` | `/api/v1/models` | The scoring version, and how often the city followed its first suggestion | `200 OK` |
 
 ---
 
@@ -185,8 +195,9 @@ Each microservice owns its private database schema. **Cross-service `@ManyToOne`
 | **MS5 → MS3** | **Sync** (`HTTP/REST` via Eureka) | `GET /tasks/workload` | Active assignments and deadlines must be fresh to avoid overloading workers. | The ranking is still returned, with a `warning` and "workload unknown" in each explanation. |
 | **MS3 → MS2** | **Sync** (`OpenFeign`) | `GET /employees/{id}` | Must confirm employee exists and is `ACTIVE` before creating `TaskAssignment`. | Assignment refused with `503 Service Unavailable`; the task is unchanged. |
 | **MS3 → MS4** | **Sync** (`OpenFeign`) | `POST /reservations` | Must guarantee immediate conflict detection (`201` vs. `409`) so two tasks do not book the same truck. | **Fallback:** the employee stays assigned and the task waits in `PENDING_RESOURCES`. The administrator retries from the task page (`PUT /tasks/{id}/resources`). |
+| **MS4 → MS3** | **Sync** (`OpenFeign`) | `GET /tasks/{id}` | An employee may take stock only for their own task in progress. | The movement is refused with `503`; the stock is unchanged. |
 | **MS1 → MS3** | **Async** (`RabbitMQ`) | `ComplaintValidated` | MS1 should not block waiting for task persistence in MS3. | Persisted in RabbitMQ durable queue + DLX/DLQ; MS3 consumer is idempotent on `complaintId`. |
-| **MS3 → MS1, MS4, MS5** | **Async** (`RabbitMQ`) | `TaskAssigned`, `TaskStarted`, `TaskCompleted` | Services react independently: MS1 moves the complaint to `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`; MS4 releases reservations on completion; MS5 stores the outcome. | Durable queues + `eventId` deduplication + DLQ for manual replay. |
+| **MS3 → MS1, MS4, MS5** | **Async** (`RabbitMQ`) | `TaskAssigned`, `TaskStarted`, `TaskCompleted`, `TaskCancelled` | Services react independently: MS1 moves the complaint to `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, or `REJECTED` when the work is cancelled; MS4 releases reservations when the task ends and updates the indicators; MS5 stores the outcome. | Durable queues + `eventId` deduplication + DLQ for manual replay. |
 | **MS4 → MS3** | **Async** (`RabbitMQ`) | `ResourceReserved` | Confirms a reservation; also unblocks a task when the answer of the synchronous call was lost. | Idempotent consumer updates the MS3 task. |
 
 **Outbox:** MS1, MS3 and MS4 save each event in an `outbox_events` table in the same transaction as the change itself. A sender publishes it every 500 ms and marks it sent once RabbitMQ confirms. If RabbitMQ is down, no event is lost: it leaves when RabbitMQ is back.
